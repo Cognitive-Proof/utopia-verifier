@@ -1,0 +1,17 @@
+[package]
+name = "make-examples"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+c2pa = { path = "../../../c2pa-rs-utopia-verifier/sdk", default-features = false, features = ["rust_native_crypto"] }
+c2pa_raw_crypto = { version = "0.2", default-features = false, features = ["rust_native_crypto"] }
+# The consent format and contracts.
+cawg-consent-test = { path = "../../../consent-a-tron" }
+anyhow = "1"
+ed25519-dalek = { version = "2", features = ["pkcs8", "pem"] }
+rcgen = "0.14"
+serde_json = "1"
+
+[workspace]

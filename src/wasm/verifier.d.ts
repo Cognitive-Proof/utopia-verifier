@@ -1,0 +1,72 @@
+/* tslint:disable */
+/* eslint-disable */
+
+/**
+ * Checks the consents in the active manifest. Not async, so that if something in a file makes it panic, the
+ * caller gets an error rather than a promise that never settles.
+ */
+export function check_consents(reports: string[], trust: any): any;
+
+/**
+ * c2pa-rs's two reports on a file, for [`check_consents`]: `[summary, detailed]`, as JSON text.
+ */
+export function read_consents(bytes: Uint8Array, format: string, opts: any): Promise<string[]>;
+
+export function start(): void;
+
+/**
+ * Validates an asset that carries its manifest. Without one, `store.validation_state` is `"None"`.
+ */
+export function verify(bytes: Uint8Array, format: string, opts: any): Promise<any>;
+
+/**
+ * Validates an asset against a manifest store that is not embedded in it, hashes included.
+ */
+export function verify_detached(manifest: Uint8Array, bytes: Uint8Array, format: string, opts: any): Promise<any>;
+
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
+
+export interface InitOutput {
+    readonly memory: WebAssembly.Memory;
+    readonly ring_core_0_17_14__bn_mul_mont: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly check_consents: (a: number, b: number, c: any) => [number, number, number];
+    readonly read_consents: (a: number, b: number, c: number, d: number, e: any) => any;
+    readonly start: () => void;
+    readonly verify: (a: number, b: number, c: number, d: number, e: any) => any;
+    readonly verify_detached: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => any;
+    readonly wasm_bindgen__convert__closures_____invoke__h12773ff0823f8cbe: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h199f1decb83dce9c: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__hcbd288497d99a7d3: (a: number, b: number) => void;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_destroy_closure: (a: number, b: number) => void;
+    readonly __externref_drop_slice: (a: number, b: number) => void;
+    readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_start: () => void;
+}
+
+export type SyncInitInput = BufferSource | WebAssembly.Module;
+
+/**
+ * Instantiates the given `module`, which can either be bytes or
+ * a precompiled `WebAssembly.Module`.
+ *
+ * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
+ *
+ * @returns {InitOutput}
+ */
+export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
+
+/**
+ * If `module_or_path` is {RequestInfo} or {URL}, makes a request and
+ * for everything else, calls `WebAssembly.instantiate` directly.
+ *
+ * @param {{ module_or_path: InitInput | Promise<InitInput> }} module_or_path - Passing `InitInput` directly is deprecated.
+ *
+ * @returns {Promise<InitOutput>}
+ */
+export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;

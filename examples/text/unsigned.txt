@@ -1,0 +1,1 @@
+Nobody signed this short note. It is here to show what the verifier says when it finds no Content Credentials at all.

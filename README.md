@@ -1,0 +1,75 @@
+# Utopia Verifier
+
+A page that checks the Content Credentials (C2PA and CAWG) of **text** or **media**. Results show in
+[c2pa-react-component](../c2pa-react-component) with the [CAWG plugin](../c2pa-react-cawg-component), and everything
+they display is repeated at the bottom as text boxes.
+
+c2pa-rs runs in the browser as WebAssembly. Media is never uploaded.
+
+[`examples/`](examples/README.md) has files to try, with the result each should give.
+
+## How text is checked
+
+1. A manifest embedded in the text: a `C2PATextManifestWrapper`, or a delimited block in structured text.
+2. A VSRMark watermark. It names a manifest, which is fetched from `lookup.utopia-world.dev` with the signed original;
+   the original is validated against the manifest, then your text is compared with the original.
+3. Otherwise the text is sent to the lookup service, which finds signed texts with the same wording (about 12 words or more).
+
+## Run it
+
+It needs `c2pa-react-component` and `c2pa-react-cawg-component` checked out beside it and built (`npm run build` in
+each), the CAWG one on its `experimental/verifier` branch.
+
+```bash
+npm install
+npm run dev      # http://localhost:5190
+npm test         # needs ../public-testfiles
+npm run build
+```
+
+`npm run wasm` rebuilds `src/wasm` from `wasm/`; see `scripts/build-wasm.sh` for what that needs. It uses the
+`utopia-verifier` branch of c2pa-rs, checked out at `../c2pa-rs-utopia-verifier`: the CAWG viewer's branch, plus reading
+structured text signed as c2pa-org/specs-core#2664 proposes as well as the published way, and the trust registries a CAWG
+identity names.
+
+The lookup service, the Utopia Performers Registry and the example guild's two services send no CORS headers, so the page
+calls `/lookup/*`, `/trust-registry/*` and `/status-lists/*` on its own origin. Vite proxies those in `dev` and `preview`; a production host needs the
+same rules (see `vite.config.ts`).
+
+## Trust
+
+`public/trust` has the C2PA trust list (for signers) and the Utopia CAWG identity root (for X.509 identities).
+Utopia's own signed list of authorities is planned at `trust.utopia-world.dev` (see `utopia-world/PLAN.md`) but isn't
+published yet. `src/trustlist.ts` can read a list like it; the page doesn't use it until then.
+Nothing else is trusted, so test certificates show as untrusted or invalid.
+
+## Consents
+
+Each consent in a file's active manifest is checked: every signature on it, who signed, that the person who asked for it
+also signed the file, that it was given for this very content, whether it ended, and whether it was withdrawn. A
+withdrawal is looked up in the registry's record or the status list the consent names. For a consent under a governance
+framework, the framework's trust registry is asked whether the issuer was allowed to ask for it, and whether the status
+list's publisher may publish it.
+`wasm/src/consent.rs` does this with consent-a-tron's library, compiled from the checkout at `../consent-a-tron`.
+
+- **Valid**: all of that was confirmed.
+- **Not fully confirmed**: nothing is wrong, but something couldn't be confirmed, and the card says what.
+- **Consent withdrawn**: the registry's signed record, or the signed status list, says so.
+- **Not valid**: it was changed, isn't for this file, has ended, lacks a signature it needs, or was asked for by someone who wasn't
+  allowed to.
+
+`src/consents.ts` lists everything the page asks and trusts for this; a file can't add others:
+
+- the consent registry `consent.utopia-world.dev`
+- the identity card issuer `citizens.utopia-world.dev`, and its status list
+- the governance framework `did:web:registry.cognitive-proof.com`, and the status lists at `consent.cognitive-proof.com`.
+  These two don't allow browser requests, so they need the proxy rules above.
+
+An identity card that is revoked leaves a consent "not fully confirmed": a status list doesn't say since when, so the card
+may have been good when its holder signed.
+
+Not checked: whether a signer's certificate was revoked.
+
+## Licence
+
+Apache-2.0 ([LICENSE](LICENSE)). Some example files have their own: see [their sources](examples/README.md#sources).

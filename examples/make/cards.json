@@ -1,0 +1,147 @@
+{
+  "holderSeed": 7,
+  "credential": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://citizens.utopia-world.dev/contexts/CitizenCard/v1.jsonld"
+    ],
+    "type": [
+      "VerifiableCredential",
+      "CitizenCardCredential"
+    ],
+    "issuer": "did:web:citizens.utopia-world.dev",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "validUntil": "2036-01-01T00:00:00Z",
+    "credentialStatus": {
+      "id": "https://citizens.utopia-world.dev/status/1#7",
+      "type": "BitstringStatusListEntry",
+      "statusPurpose": "revocation",
+      "statusListIndex": "7",
+      "statusListCredential": "https://citizens.utopia-world.dev/status/1"
+    },
+    "credentialSubject": {
+      "id": "did:key:z6MkvDqGT54cXesYGvABpF1UapVNwjCqRcafi4Px6Thv5T3Z",
+      "given_name": "Robin",
+      "family_name": "Receiver"
+    },
+    "proof": {
+      "type": "DataIntegrityProof",
+      "created": "2026-12-24T20:19:23Z",
+      "verificationMethod": "did:web:citizens.utopia-world.dev#key-1",
+      "cryptosuite": "ecdsa-sd-2023",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "u2V0BhVhACOgixDyokpqNtGkYZtUv8A6K22EBhmG9CsyoKfHLwjsFqjukSSDyUCwnXZSTlCav6E6jVImR34vG77_Ayy1SI1gjgCQDPIF6vwrJ-7xC0OGUlTTedBzenv-D64lFr8Y9yXeZMuOCWEB4cclAP3k6dUskbg-qzhtNIieB96gJ1jIHQFr39EKXJIIzPp_6WqyE4Ti7KJLVSHbnqdkW0x552d9edsa4e1H3WEBfFgWvqSlq3qE7sk8at0jFaCJPORzSzFCxv8Nu2UtGeu3b0S-gf5GR42krC_qX87R4hSHIGXA6AzhtJl5Hu25xoQBYIOuAYfiY2aVPheO3GhLebicVRIpXUhZ_QdnOR9y8II2giwIDBAUGBwgJCgsM"
+    }
+  },
+  "issuer": {
+    "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/multikey/v1",
+      "https://w3id.org/security/jwk/v1"
+    ],
+    "id": "did:web:citizens.utopia-world.dev",
+    "verificationMethod": [
+      {
+        "id": "did:web:citizens.utopia-world.dev#key-1",
+        "type": "Multikey",
+        "controller": "did:web:citizens.utopia-world.dev",
+        "publicKeyMultibase": "zDnaeaMv7efN95fWQVjAXV5vABmpQnYNziT16mv8BbCnc3qaH"
+      },
+      {
+        "id": "did:web:citizens.utopia-world.dev#key-1-x509",
+        "type": "JsonWebKey",
+        "controller": "did:web:citizens.utopia-world.dev",
+        "publicKeyJwk": {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "k4s7dLdgCxdmT_cez2PoPYr1AiSZdPRC2stEdapzlqo",
+          "y": "XjzHRInvIZr-tsmpNws_95Saft2r0fb7fbVFMz3C7qQ"
+        }
+      }
+    ],
+    "assertionMethod": [
+      "did:web:citizens.utopia-world.dev#key-1",
+      "did:web:citizens.utopia-world.dev#key-1-x509"
+    ]
+  },
+  "listUrl": "https://citizens.utopia-world.dev/status/1",
+  "good": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2"
+    ],
+    "id": "https://citizens.utopia-world.dev/status/1",
+    "type": [
+      "VerifiableCredential",
+      "BitstringStatusListCredential"
+    ],
+    "credentialSubject": {
+      "id": "https://citizens.utopia-world.dev/status/1#list",
+      "type": "BitstringStatusList",
+      "encodedList": "uH4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA",
+      "statusPurpose": "revocation"
+    },
+    "issuer": "did:web:citizens.utopia-world.dev",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "proof": {
+      "type": "DataIntegrityProof",
+      "created": "2026-12-24T20:19:23Z",
+      "verificationMethod": "did:web:citizens.utopia-world.dev#key-1",
+      "cryptosuite": "ecdsa-rdfc-2019",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z66KhEb9bo7sXgoixnhEyEmQqvpAkbe9bqre5Yidg6LgW8PdRQx9C1gKCw1rCqijBoKVVc3nX1hmgox38KUWMfKRr"
+    }
+  },
+  "revoked": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2"
+    ],
+    "id": "https://citizens.utopia-world.dev/status/1",
+    "type": [
+      "VerifiableCredential",
+      "BitstringStatusListCredential"
+    ],
+    "credentialSubject": {
+      "id": "https://citizens.utopia-world.dev/status/1#list",
+      "type": "BitstringStatusList",
+      "encodedList": "uH4sIAAAAAAAAA-3BIQEAAAACIP1_2hkWoAEAAAAAAAAAAAAAAAAAAADeBjn7xTYAQAAA",
+      "statusPurpose": "revocation"
+    },
+    "issuer": "did:web:citizens.utopia-world.dev",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "proof": {
+      "type": "DataIntegrityProof",
+      "created": "2026-12-24T20:19:23Z",
+      "verificationMethod": "did:web:citizens.utopia-world.dev#key-1",
+      "cryptosuite": "ecdsa-rdfc-2019",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z5JWWfZj2ztHrWxiTAmQhS1giYJcEWY9ceEqadYMrkQA4hDJjaKnpVKE8e66tDkTaqxVpeMUGUXGb7W33QmVtHsm"
+    }
+  },
+  "outOfDate": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2"
+    ],
+    "id": "https://citizens.utopia-world.dev/status/1",
+    "type": [
+      "VerifiableCredential",
+      "BitstringStatusListCredential"
+    ],
+    "credentialSubject": {
+      "id": "https://citizens.utopia-world.dev/status/1#list",
+      "type": "BitstringStatusList",
+      "encodedList": "uH4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA",
+      "statusPurpose": "revocation"
+    },
+    "issuer": "did:web:citizens.utopia-world.dev",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "validUntil": "2026-01-02T00:00:00Z",
+    "proof": {
+      "type": "DataIntegrityProof",
+      "created": "2026-12-24T20:19:23Z",
+      "verificationMethod": "did:web:citizens.utopia-world.dev#key-1",
+      "cryptosuite": "ecdsa-rdfc-2019",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z2UBWwiMAK3vFbzzT6ffdCW9jqVVTMgtLacsxFF7eADrQmqX2q4226jj3d1x88xG2ZSb859Xn3AtHXrcWLtBdkESh"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+[package]
+name = "cawg-consent-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "consent-a-tron's library, built for WebAssembly against this verifier's c2pa-rs"
+
+[lib]
+path = "../../../consent-a-tron/src/lib.rs"
+
+# consent-a-tron's own dependencies, apart from c2pa's path and features, and what a browser needs.
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+bs58 = "0.5"
+c2pa = { path = "../../../c2pa-rs-utopia-verifier/sdk", default-features = false, features = ["file_io", "rust_native_crypto"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "wasmbind"] }
+ciborium = "0.2"
+ed25519-dalek = { version = "2", features = ["pkcs8", "pem", "rand_core"] }
+flate2 = "1"
+hex = "0.4"
+jsonschema = { version = "0.30", default-features = false }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_json_canonicalizer = "0.3"
+sha2 = "0.10"
+x509-parser = { version = "0.17", features = ["verify"] }
+ssi-data-integrity = { git = "https://github.com/spruceid/ssi", rev = "b97f88d", default-features = false, features = ["w3c", "secp256r1"] }
+ssi-verification-methods = { git = "https://github.com/spruceid/ssi", rev = "b97f88d", default-features = false, features = ["secp256r1"] }
+ssi-json-ld = { git = "https://github.com/spruceid/ssi", rev = "b97f88d" }
+ssi-claims-core = { git = "https://github.com/spruceid/ssi", rev = "b97f88d" }
+json-syntax = { version = "0.12", features = ["serde"] }
+iref = "3"
+futures-executor = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }

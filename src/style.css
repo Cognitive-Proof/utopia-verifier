@@ -1,0 +1,38 @@
+body {
+  margin: 0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+}
+
+h1 {
+  margin: 0 0 4px;
+}
+
+.intro {
+  margin: 0 0 28px;
+  color: #475569;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.detail select {
+  padding: 6px 10px;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+}
