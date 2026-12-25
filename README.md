@@ -18,7 +18,8 @@ c2pa-rs runs in the browser as WebAssembly. Media is never uploaded.
 ## Run it
 
 It needs `c2pa-react-component` and `c2pa-react-cawg-component` checked out beside it and built (`npm run build` in
-each), the CAWG one on its `experimental/verifier` branch.
+each), the CAWG one on its `experimental/verifier` branch. It also needs `utopia-delegate` beside it, with its packages
+installed: the rules for delegations are that service's own code.
 
 ```bash
 npm install
@@ -42,6 +43,33 @@ same rules (see `vite.config.ts`).
 Utopia's own signed list of authorities is planned at `trust.utopia-world.dev` (see `utopia-world/PLAN.md`) but isn't
 published yet. `src/trustlist.ts` can read a list like it; the page doesn't use it until then.
 Nothing else is trusted, so test certificates show as untrusted or invalid.
+
+## Agents that sign for a person
+
+A CAWG identity can say that an agent signed for a person, and hold the permission (CAWG's draft "Delegated signing using
+ZCAP", Route A). c2pa-rs checks the identity and ignores the permission. This page checks both, for the file's active
+manifest, and always names the agent beside the person. `src/delegations.ts` checks that:
+
+- the identity credential holds, and is from a service listed there: only `did:web:delegate.utopia-world.dev`
+- the person's temporary key signed the permission, and the agent named in it signed for this very file
+- the role is one the permission allows
+- the file was signed while the permission ran, by the time stamp in the identity signature
+
+The result is **Valid permission**, **Not confirmed** (nothing is wrong, but the service isn't trusted or can't be reached,
+or there is no time stamp) or **Not valid**.
+
+What it doesn't do:
+
+- It doesn't ask whether the permission was revoked. The service stops issuing credentials then, and files signed before stay
+  valid. A status list doesn't say since when, so it couldn't tell those files apart.
+- It checks that the time stamp fits the signature, but not who made it: c2pa-rs has no list of time-stamping authorities
+  for identities yet.
+- The service's key is read from its DID document. Once Utopia's list of such services is published, the page must take
+  the services and their keys from there.
+- Nobody checks the agent's name. An agent in an earlier manifest (an ingredient) is shown as not checked.
+
+`src/fixtures/delegation.jpg` and `examples/media/agent-signed.jpg` come from `scripts/verifier-files.ts` in
+`utopia-delegate`.
 
 ## Consents
 

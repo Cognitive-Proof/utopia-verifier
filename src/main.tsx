@@ -8,11 +8,12 @@ import 'c2pa-react-component/style.css'
 import 'c2pa-react-cawg-component/style.css'
 import './style.css'
 import { createConsentChecker } from './consents'
-import { runConsentEngine, runEngine } from './engine'
+import { createDelegationChecker } from './delegations'
+import { runConsentEngine, runEngine, runRawEngine } from './engine'
 import { lookup } from './lookup'
 import { createVerifier } from './verify'
 
-const verify = createVerifier(runEngine, lookup, createConsentChecker(runConsentEngine))
+const verify = createVerifier(runEngine, lookup, createConsentChecker(runConsentEngine), createDelegationChecker(runRawEngine))
 const plugins = [createCAWGManifest({ showCredentials: true })]
 
 /** Registries that don't allow browser requests, and where this origin forwards them (see vite.config.ts). */

@@ -1,4 +1,5 @@
 import type { ConsentEngine, ConsentTrust } from './consents'
+import { AGGREGATORS, type RawEngine } from './delegations'
 import type { Report } from './report'
 
 export interface EngineRequest {
@@ -8,10 +9,12 @@ export interface EngineRequest {
   manifest?: Uint8Array
   /** Checks the file's consents against this, instead of reporting on the file. */
   consents?: ConsentTrust
-  options?: { trustPem?: string; cawgTrustPem?: string }
+  /** Gives c2pa-rs's own two reports, as JSON text, instead of this page's. */
+  raw?: boolean
+  options?: { trustPem?: string; cawgTrustPem?: string; trustedCawgIssuers?: string[] }
 }
 
-export type Engine = (request: Omit<EngineRequest, 'options' | 'consents'>) => Promise<Report>
+export type Engine = (request: Omit<EngineRequest, 'options' | 'consents' | 'raw'>) => Promise<Report>
 
 async function pem(name: string): Promise<string> {
   const response = await fetch(`${import.meta.env.BASE_URL}trust/${name}`)
@@ -49,7 +52,7 @@ function start() {
 
 async function readTrust(): Promise<EngineRequest['options']> {
   const [trustPem, cawgTrustPem] = await Promise.all([pem('c2pa-trust-list.pem'), pem('utopia-cawg-identity-root-g1.pem')])
-  return { trustPem, cawgTrustPem }
+  return { trustPem, cawgTrustPem, trustedCawgIssuers: AGGREGATORS }
 }
 
 async function run<T>(request: Omit<EngineRequest, 'options'>): Promise<T> {
@@ -70,3 +73,5 @@ async function run<T>(request: Omit<EngineRequest, 'options'>): Promise<T> {
 export const runEngine: Engine = (request) => run<Report>(request)
 
 export const runConsentEngine: ConsentEngine = (file, consents) => run({ ...file, consents })
+
+export const runRawEngine: RawEngine = (file) => run({ ...file, raw: true })

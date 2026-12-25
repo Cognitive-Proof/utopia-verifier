@@ -31,7 +31,7 @@ export interface Report {
     active_manifest?: string
     manifests: Record<string, ReportManifest>
     validation_status?: Status[]
-    validation_results?: { activeManifest?: { success?: Status[]; failure?: Status[] } }
+    validation_results?: { activeManifest?: { success?: Status[]; informational?: Status[]; failure?: Status[] } }
     validation_state: 'None' | 'Invalid' | 'Valid' | 'Trusted'
   }
   resources: Record<string, { format: string; data: string }>
@@ -96,8 +96,8 @@ export function toOutcome({ store, resources }: Report): VerificationOutcome {
 }
 
 /** Failures about who signed, not about what was signed. */
-const CERTIFICATE_CODES = /^(signingCredential\.|cawg\.x509\.credential\.|cawg\.ica\.untrusted_issuer$)/
-const ALTERED_CODES =
+const CERTIFICATE_CODES = /^(signingCredential\.|cawg\.x509\.credential\.|cawg\.ica\.(untrusted_issuer|did_unavailable)$)/
+export const ALTERED_CODES =
   /^(assertion\.\w+Hash\.mismatch|(assertion\.|ingredient\.)?hashedURI\.(mismatch|missing)|assertion\.missing|claimSignature\.mismatch|ingredient\.(manifest|claimSignature)\.(mismatch|missing))$/
 
 /** The verdict on a manifest, in words. `what` is "text" or "file". */
@@ -125,6 +125,14 @@ export function verdict(report: Report, what: string): Pick<VerifierResult, 'ton
   }
   const unchanged = passed.includes('claimSignature.validated') && passed.some((code) => /^assertion\.(data|bmff|boxes|collection)Hash\.match$/.test(code))
   if (unchanged && codes.every((code) => CERTIFICATE_CODES.test(code))) {
+    // The engine calls the whole file invalid when it can't fetch the key of whoever vouches for a person.
+    if (codes.includes('cawg.ica.did_unavailable') && !codes.some((code) => /\.(invalid|expired|revoked)$|ocsp\.revoked/.test(code))) {
+      return {
+        tone: 'warning',
+        heading: 'Unchanged, but an identity couldn’t be checked',
+        detail: `The ${what} matches its signature, but the service that says who signed it couldn’t be reached. Try again later.${signerTrusted ? '' : ' The software that signed it is not on the C2PA trust list.'}`,
+      }
+    }
     const reasons = [...new Set(failures.filter((f) => f.code === 'signingCredential.invalid').map((f) => f.explanation).filter(Boolean))]
     return {
       tone: 'bad',

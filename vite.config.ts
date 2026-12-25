@@ -22,6 +22,6 @@ export default defineConfig({
   // The component packages are linked from their checkouts, which have a React of their own.
   resolve: { dedupe: ['react', 'react-dom', '@xyflow/react'] },
   worker: { format: 'es' },
-  server: { port: 5190, strictPort: true, proxy, fs: { allow: ['.', '../c2pa-react-component', '../c2pa-react-cawg-component'] } },
+  server: { port: 5190, strictPort: true, proxy, fs: { allow: ['.', '../c2pa-react-component', '../c2pa-react-cawg-component', '../utopia-delegate/src/zcap', '../utopia-delegate/node_modules/canonicalize'] } },
   preview: { port: 5190, strictPort: true, proxy },
 })

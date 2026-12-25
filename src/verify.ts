@@ -1,5 +1,6 @@
 import type { VerifierInput, VerifierResult } from 'c2pa-react-cawg-component'
 import type { ConsentChecker } from './consents'
+import type { DelegationChecker, DelegationResult } from './delegations'
 import type { Engine } from './engine'
 import type { Lookup } from './lookup'
 import { toOutcome, verdict, type Report } from './report'
@@ -34,7 +35,22 @@ function withConsents(verified: VerifierResult, consents: Awaited<ReturnType<Con
   }
 }
 
-export function createVerifier(engine: Engine, lookup: Lookup, checkConsents: ConsentChecker = async () => []) {
+/** Says that an agent signed for a person. A bad permission matters even when the file itself is in order. */
+function withDelegations(verified: VerifierResult, delegations: DelegationResult[]): VerifierResult {
+  if (delegations.length === 0) return verified
+  const sentences = delegations.map(({ status, person, agent }) => {
+    if (status === 'valid') return `${agent}, an agent, signed for ${person}, with a valid permission.`
+    return status === 'invalid' ? `An agent signed for ${person}, but its permission is not valid.` : `An agent signed for ${person}, but its permission could not be confirmed.`
+  })
+  const has = (status: string) => delegations.some((d) => d.status === status)
+  return {
+    ...verified,
+    tone: has('invalid') ? 'bad' : has('unconfirmed') && verified.tone === 'good' ? 'warning' : verified.tone,
+    detail: [verified.detail, ...sentences].filter(Boolean).join(' '),
+  }
+}
+
+export function createVerifier(engine: Engine, lookup: Lookup, checkConsents: ConsentChecker = async () => [], checkDelegations: DelegationChecker = async () => []) {
   /** A manifest carried in the text itself: a C2PATextManifestWrapper, or a delimited block in structured text. */
   async function embedded(text: string): Promise<{ report: Report; bytes: Uint8Array; format: string } | undefined> {
     const format = text.includes('-----BEGIN C2PA MANIFEST-----') ? 'text/markdown' : text.includes('\u{feff}') ? 'text/plain' : undefined
@@ -67,7 +83,7 @@ export function createVerifier(engine: Engine, lookup: Lookup, checkConsents: Co
       return { id: manifestId, tone: 'bad', heading: 'Wrong manifest', detail: `The lookup service returned a different manifest from ${manifestId}.` }
     }
 
-    const checked = result(manifestId, report, 'signed original')
+    const checked = withDelegations(result(manifestId, report, 'signed original'), await checkDelegations(report, { bytes: manifest, format: 'application/c2pa' }))
     const a = words(pasted)
     const b = words(new TextDecoder().decode(original))
     if (b.includes(a)) {
@@ -85,7 +101,7 @@ export function createVerifier(engine: Engine, lookup: Lookup, checkConsents: Co
 
   async function verifyText(text: string): Promise<VerifierResult[]> {
     const own = await embedded(text)
-    if (own) return [withConsents(result('embedded', own.report, 'text'), await checkConsents(own.report, own))]
+    if (own) return [withConsents(withDelegations(result('embedded', own.report, 'text'), await checkDelegations(own.report, own)), await checkConsents(own.report, own))]
 
     const marks = findWatermarks(text)
     if (marks.length > 0) return Promise.all(marks.slice(0, MAX_WATERMARKS).map((mark) => stored(`urn:c2pa:${mark}`, text)))
@@ -104,9 +120,9 @@ export function createVerifier(engine: Engine, lookup: Lookup, checkConsents: Co
     ]
   }
 
-  async function verifyMedia(file: File): Promise<VerifierResult[]> {
-    const format = file.type || file.name.split('.').pop()?.toLowerCase() || 'application/octet-stream'
-    const bytes = new Uint8Array(await file.arrayBuffer())
+  async function verifyMedia(chosen: File): Promise<VerifierResult[]> {
+    const format = chosen.type || chosen.name.split('.').pop()?.toLowerCase() || 'application/octet-stream'
+    const bytes = new Uint8Array(await chosen.arrayBuffer())
     let report: Report
     try {
       report = await engine({ bytes, format })
@@ -118,7 +134,8 @@ export function createVerifier(engine: Engine, lookup: Lookup, checkConsents: Co
     if (report.store.validation_state === 'None') {
       return [{ id: 'none', tone: 'neutral', heading: 'No Content Credentials found', detail: 'The file carries no C2PA manifest. That says nothing about whether it is genuine.' }]
     }
-    return [withConsents(result('embedded', report, 'file'), await checkConsents(report, { bytes, format }))]
+    const file = { bytes, format }
+    return [withConsents(withDelegations(result('embedded', report, 'file'), await checkDelegations(report, file)), await checkConsents(report, file))]
   }
 
   return (input: VerifierInput) => (input.kind === 'text' ? verifyText(input.text) : verifyMedia(input.file))

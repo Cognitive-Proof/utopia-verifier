@@ -16,6 +16,7 @@
     "c2pa-react-cawg-component": "file:../c2pa-react-cawg-component",
     "c2pa-react-component": "file:../c2pa-react-component",
     "c2pa-react-component-types": "^0.1.8",
+    "cborg": "^7.0.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5"
   },

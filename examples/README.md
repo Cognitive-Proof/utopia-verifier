@@ -39,6 +39,12 @@ LC_CTYPE=UTF-8 pbcopy < examples/text/embedded-valid.txt
 | `media/document-valid.pdf` | Signed PDF | Unchanged, but the signer isn’t trusted |
 | `media/unsigned.jpg` | No Content Credentials | No Content Credentials found |
 
+## Signed by an agent
+
+| File | What it shows | Result |
+| --- | --- | --- |
+| `media/agent-signed.jpg` | An AI agent signed for a person who gave it permission. The service that says so was made up for this file, so the page doesn't trust it, and the permission is not confirmed | Unchanged, but the signer isn’t trusted |
+
 ## Consent and registries
 
 Choose these in the **Media** option too. The details are under **More Info** in the CAWG card, and in the text boxes.

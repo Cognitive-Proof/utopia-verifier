@@ -8,7 +8,9 @@ const ready = init({ module_or_path: wasmUrl })
 self.onmessage = async ({ data }: MessageEvent<EngineRequest & { id: number }>) => {
   try {
     await ready
-    const result = data.consents
+    const result = data.raw
+      ? await read_consents(data.bytes, data.format, data.options)
+      : data.consents
       ? check_consents(await read_consents(data.bytes, data.format, data.options), { ...data.consents, cawgTrustPem: data.options?.cawgTrustPem })
       : data.manifest
       ? await verify_detached(data.manifest, data.bytes, data.format, data.options)
