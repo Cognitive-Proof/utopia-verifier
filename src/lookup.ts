@@ -1,5 +1,6 @@
-// Utopia's soft-binding repository, reached through this page's own origin (see vite.config.ts).
-const BASE = '/lookup/v1'
+// Utopia's soft-binding repository. The browser asks it directly: it limits how much each address may ask, so through a
+// server of ours all visitors would share one limit.
+const BASE = `${import.meta.env.VITE_LOOKUP_URL ?? 'https://lookup.utopia-world.dev'}/v1`
 const EXCERPT_ALG = 'com.cognitiveproof.excerpt.v1'
 
 export interface Match {

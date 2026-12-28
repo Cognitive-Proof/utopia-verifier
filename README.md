@@ -33,8 +33,9 @@ npm run build
 structured text signed as c2pa-org/specs-core#2664 proposes as well as the published way, and the trust registries a CAWG
 identity names.
 
-The lookup service, the Utopia Performers Registry and the example guild's two services send no CORS headers, so the page
-calls `/lookup/*`, `/trust-registry/*` and `/status-lists/*` on its own origin. Vite proxies those in `dev` and `preview`; a production host needs the
+The page asks the lookup service directly (another one with `VITE_LOOKUP_URL`). The Utopia Performers Registry and the
+example guild's two services send no CORS headers, so the page calls `/trust-registry/*` and `/status-lists/*` on its own
+origin. Vite proxies those in `dev` and `preview`; a production host needs the
 same rules (see `vite.config.ts`).
 
 ## Trust
