@@ -103,6 +103,17 @@ describe('a file an agent signed for Alice', () => {
   })
 })
 
+it('says so when whoever gave the permission isn’t named', async () => {
+  // As the engine reports it: it doesn't ask for a name in an identity of a type it doesn't know
+  const run = createDelegationChecker(async (file) => read_consents(file.bytes, file.format, {}) as Promise<string[]>)
+  const [summary] = await read_consents(photo, 'image/jpeg', {})
+  const store = JSON.parse(summary)
+  const identity = store.manifests[store.active_manifest].assertions.find((a: any) => a.label === 'cawg.identity')
+  delete identity.data.verifiedIdentities[0].name
+  const [result] = await run({ store } as any, { bytes: photo, format: 'image/jpeg' })
+  expect(result.person).toBe('someone who isn’t named')
+})
+
 // The service refuses to issue these. The page must not take its word for that.
 describe('a bad permission in a credential the engine accepts', () => {
   const invocation = (credential: any) => credential.evidence[0].invocation
@@ -125,6 +136,7 @@ describe('a bad permission in a credential the engine accepts', () => {
   it.each<[string, Change]>([
     ['there is no time stamp', inside((_, unprotected) => unprotected.delete('sigTst2'))],
     ['the time stamp can’t be read', inside((_, unprotected) => tokenOf(unprotected).set('val', new Uint8Array([0x30, 0x82, 0xff])))],
+    ['another host may revoke it', inside((c) => (c.issuer = 'did:web:elsewhere.example'))],
     ['the signature can’t be read', (a) => (a.signature = 'AAAA')],
   ])('is not confirmed when %s', async (_, change) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
