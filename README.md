@@ -33,8 +33,9 @@ npm run build
 structured text signed as c2pa-org/specs-core#2664 proposes as well as the published way, and the trust registries a CAWG
 identity names.
 
-The lookup service, the Utopia Performers Registry and the example guild's two services send no CORS headers, so the page
-calls `/lookup/*`, `/trust-registry/*` and `/status-lists/*` on its own origin. Vite proxies those in `dev` and `preview`; a production host needs the
+The page asks the lookup service directly (another one with `VITE_LOOKUP_URL`). The Utopia Performers Registry and the
+example guild's two services send no CORS headers, so the page calls `/trust-registry/*` and `/status-lists/*` on its own
+origin. Vite proxies those in `dev` and `preview`; a production host needs the
 same rules (see `vite.config.ts`).
 
 ## Trust
@@ -51,9 +52,14 @@ ZCAP", Route A). c2pa-rs checks the identity and ignores the permission. This pa
 manifest, and always names the agent beside the person. `src/delegations.ts` checks that:
 
 - the identity credential holds, and is from a service listed there: only `did:web:delegate.utopia-world.dev`
-- the person's temporary key signed the permission, and the agent named in it signed for this very file
+- the key that credential is about signed the permission (a temporary one, or that of the person's card), and the agent named in it signed for this very file
 - the role is one the permission allows
 - the file was signed while the permission ran, by the time stamp in the identity signature
+- whoever can revoke the permission (`statusListIssuer`) is on that service's host
+
+Permissions follow draft revision 3 of the CAWG ZCAP Delegation Profile. Those of earlier drafts are not valid here.
+
+A person can let an agent sign without being named. The page then says "someone who isn't named".
 
 The result is **Valid permission**, **Not confirmed** (nothing is wrong, but the service isn't trusted or can't be reached,
 or there is no time stamp) or **Not valid**.

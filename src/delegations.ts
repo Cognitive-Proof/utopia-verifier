@@ -3,7 +3,7 @@
 // service's own code.
 import { setDelegationCheck, type DelegationCheck } from 'c2pa-react-cawg-component'
 import { decode } from 'cborg'
-import { checkEvidence, DelegationError, type Problem, type Use } from '../../utopia-delegate/src/zcap/profile'
+import { checkEvidence, DelegationError, didWebHost, type Problem, type Use } from '../../utopia-delegate/src/zcap/profile'
 import { ALTERED_CODES, type Report } from './report'
 
 /** Services whose word this page takes on who a person is and what they allowed. Until Utopia's list of them is published. */
@@ -68,7 +68,7 @@ const WHY: Record<Problem, string> = {
   action_not_allowed: 'The permission doesn’t cover this role',
   expired: 'The file was signed outside the time of the permission',
   revoked: 'The permission was revoked',
-  status_missing: 'Whether the permission was revoked can’t be confirmed',
+  status_missing: 'Whoever can revoke the permission isn’t at the service that says who gave it',
   time_stamp_missing: 'There is no time stamp, so when the file was signed is unknown',
 }
 const OPEN: Problem[] = ['unsupported', 'status_missing', 'time_stamp_missing']
@@ -103,7 +103,10 @@ async function check(report: Report, label: string, raw: () => Promise<unknown>)
   try {
     if (evidence.length !== 1) throw new DelegationError('malformed', 'one permission expected')
     const use = await checkEvidence(evidence[0].invocation, { payload, subject, signedAt: token && tokenTime(token) })
-    const { created, expires } = use.permission
+    const { created, expires, status } = use.permission
+    // Only the service itself may say what was revoked: `AGGREGATORS` ties the credential's issuer to its host
+    const host = typeof credential.issuer === 'string' ? didWebHost(credential.issuer) : undefined
+    if (!host || didWebHost(status.statusListIssuer) !== host) throw new DelegationError('status_missing', 'the status list is another host’s')
     const ok: DelegationCheck['checks'] = [
       { outcome: 'ok', text: `The agent signed this file as ${roleName(use.role)}, which the permission allows` },
       { outcome: 'ok', text: `It signed on ${when(tokenTime(token!))}. The permission ran from ${when(created)} to ${when(expires)}` },
@@ -137,7 +140,7 @@ export const createDelegationChecker =
       })
       setDelegationCheck(data, result)
       const [identity] = [data.verifiedIdentities].flat()
-      results.push({ ...result, person: isObj(identity) && typeof identity.name === 'string' ? identity.name : 'someone', agent: use?.permission.name })
+      results.push({ ...result, person: isObj(identity) && typeof identity.name === 'string' ? identity.name : 'someone who isn’t named', agent: use?.permission.name })
     }
     return results
   }
