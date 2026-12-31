@@ -9,7 +9,7 @@ import { createVerifier } from './verify'
 
 const root = new URL('../', import.meta.url)
 const read = (path: string) => new Uint8Array(readFileSync(new URL(path, root)))
-const realRoot = new TextDecoder().decode(read('public/trust/utopia-cawg-identity-root-g1.pem'))
+const realRoot = new TextDecoder().decode(read('src/fixtures/utopia-cawg-identity-root-g1.pem'))
 const context = JSON.parse(new TextDecoder().decode(read('public/trust/CitizenCard-v1.jsonld')))
 
 const CARDS = [{ didDocument: fixture.cardIssuer, contexts: { 'https://citizens.utopia-world.dev/contexts/CitizenCard/v1.jsonld': context } }]

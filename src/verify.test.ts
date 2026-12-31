@@ -5,6 +5,7 @@ import init, { verify, verify_detached } from './wasm/verifier.js'
 import type { Engine } from './engine'
 import type { Lookup } from './lookup'
 import { createVerifier } from './verify'
+import { verifyWithLists } from './trustlist'
 import { findWatermarks } from './watermark'
 
 const FILES = new URL('../../public-testfiles/', import.meta.url)
@@ -92,8 +93,8 @@ describe('watermarked text', () => {
     const [result] = await createVerifier(engine, lookup)({ kind: 'text', text })
     expect(lookup.byExcerpt).not.toHaveBeenCalled()
     expect(result.detail).toContain('exact excerpt')
-    // The Newspaper's test certificate is not one C2PA accepts, which is not the same as altered text.
-    expect(result.heading).toBe('Invalid signing certificate')
+    // Signed with a test certificate, from before Utopia's own.
+    expect(result.heading).toBe('Unchanged, but the signer isn’t trusted')
   })
 
   it('says when the wording was changed', async () => {
@@ -156,5 +157,25 @@ describe('media', () => {
   it('explains an unsupported file', async () => {
     const file = new File(['x'], 'x.xyz')
     await expect(createVerifier(engine, fakeLookup())({ kind: 'media', file })).rejects.toThrow('not supported')
+  })
+})
+
+describe('a signer whose certificate is only for C2PA', () => {
+  const run = async (c2pa: string, utopia: string, change = (bytes: Uint8Array) => bytes) => {
+    const lists: Engine = ({ bytes, format }) => verifyWithLists((trustPem) => verify(bytes, format, { trustPem }), { c2pa, utopia })
+    const file = new File([change(fixture('listed-signer.jpg')) as BlobPart], 'x.jpg', { type: 'image/jpeg' })
+    return (await createVerifier(lists, fakeLookup())({ kind: 'media', file }))[0]
+  }
+  const root = new TextDecoder().decode(fixture('listed-signer-root.pem'))
+
+  it('is trusted through the list its authority is on, and no other', async () => {
+    expect((await run(trustPem + root, '')).heading).toBe('Verified')
+    expect(await run(trustPem, root)).toMatchObject({ tone: 'good', heading: 'Verified in Utopia' })
+    expect((await run(trustPem, '')).heading).toBe('Unchanged, but the signer isn’t trusted')
+  })
+
+  it('doesn’t make up for a changed file', async () => {
+    const last = (bytes: Uint8Array) => bytes.with(-3, bytes.at(-3)! ^ 1)
+    expect((await run(trustPem, root, last)).heading).toBe('Changed or tampered with')
   })
 })

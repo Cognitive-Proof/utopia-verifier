@@ -35,6 +35,12 @@ export interface Report {
     validation_state: 'None' | 'Invalid' | 'Valid' | 'Trusted'
   }
   resources: Record<string, { format: string; data: string }>
+  /** The signer is on Utopia's trust list, and not on C2PA's. */
+  trustedInUtopia?: boolean
+  /** The signer is on no list this page could read, and Utopia's was not one of them. */
+  utopiaListMissing?: boolean
+  /** Utopia's list of who may certify people couldn't be used, so no certificate of a person's is trusted. */
+  identityListMissing?: boolean
 }
 
 /** Reshapes c2pa-rs's report into what c2pa-react-component and the CAWG plugin display. */
@@ -107,7 +113,16 @@ export function verdict(report: Report, what: string): Pick<VerifierResult, 'ton
   const codes = [...new Set([...failures, ...(report.store.validation_status ?? [])].map((f) => f.code))]
   const passed = (results?.activeManifest?.success ?? []).map((s) => s.code)
   const signerTrusted = passed.includes('signingCredential.trusted')
+  const list = report.trustedInUtopia ? 'Utopia’s trust list' : 'the C2PA trust list'
+  const missing = report.utopiaListMissing ? ' Utopia’s own trust list couldn’t be checked. Try again later.' : ''
 
+  if (state === 'Trusted' && report.trustedInUtopia) {
+    return {
+      tone: 'good',
+      heading: 'Verified in Utopia',
+      detail: `The ${what} is unchanged since it was signed, and the signer is on Utopia’s trust list. That list is for testing: outside Utopia, nobody vouches for this signer.`,
+    }
+  }
   if (state === 'Trusted') {
     return { tone: 'good', heading: 'Verified', detail: `The ${what} is unchanged since it was signed, and the signer is on the C2PA trust list.` }
   }
@@ -116,8 +131,10 @@ export function verdict(report: Report, what: string): Pick<VerifierResult, 'ton
       tone: 'warning',
       heading: signerTrusted ? 'Unchanged, but an identity isn’t trusted' : 'Unchanged, but the signer isn’t trusted',
       detail: signerTrusted
-        ? `The ${what} matches its signature and its signer is on the C2PA trust list. Not everything in its credentials could be trusted: ${codes.join(', ')}.`
-        : `The ${what} matches its signature, but the signer is not on the C2PA trust list, so who signed it is unconfirmed.`,
+        ? `The ${what} matches its signature and its signer is on ${list}. Not everything in its credentials could be trusted: ${codes.join(', ')}.${report.identityListMissing ? ' Utopia’s trust list for people’s certificates couldn’t be checked. Try again later.' : ''}`
+        : missing
+        ? `The ${what} matches its signature, but the signer is not on the C2PA trust list.${missing}`
+        : `The ${what} matches its signature, but the signer is not on the C2PA trust list or Utopia’s, so who signed it is unconfirmed.`,
     }
   }
   if (codes.some((code) => ALTERED_CODES.test(code))) {
@@ -130,7 +147,7 @@ export function verdict(report: Report, what: string): Pick<VerifierResult, 'ton
       return {
         tone: 'warning',
         heading: 'Unchanged, but an identity couldn’t be checked',
-        detail: `The ${what} matches its signature, but the service that says who signed it couldn’t be reached. Try again later.${signerTrusted ? '' : ' The software that signed it is not on the C2PA trust list.'}`,
+        detail: `The ${what} matches its signature, but the service that says who signed it couldn’t be reached. Try again later.${signerTrusted ? '' : ` The software that signed it is not on the C2PA trust list${missing ? `.${missing}` : ' or Utopia’s.'}`}`,
       }
     }
     const reasons = [...new Set(failures.filter((f) => f.code === 'signingCredential.invalid').map((f) => f.explanation).filter(Boolean))]

@@ -1,6 +1,7 @@
 import type { ConsentEngine, ConsentTrust } from './consents'
 import { AGGREGATORS, type RawEngine } from './delegations'
 import type { Report } from './report'
+import { fetchTrustList, verifyWithLists, type ListId, type SignerTrust } from './trustlist'
 
 export interface EngineRequest {
   bytes: Uint8Array
@@ -24,10 +25,17 @@ async function pem(name: string): Promise<string> {
   return text
 }
 
+interface Trust {
+  signers: SignerTrust
+  cawgTrustPem?: string
+}
+/** How long the lists are used before they are asked for again. */
+const KEEP = 10 * 60_000
+
 type Waiting = Map<number, { resolve: (result: never) => void; reject: (error: Error) => void }>
 
 let started: { worker: Worker; waiting: Waiting } | undefined
-let trust: Promise<EngineRequest['options']> | undefined
+let trust: { until: number; found: Promise<Trust> } | undefined
 let nextId = 0
 
 function start() {
@@ -50,18 +58,36 @@ function start() {
   return (started = { worker, waiting })
 }
 
-async function readTrust(): Promise<EngineRequest['options']> {
-  const [trustPem, cawgTrustPem] = await Promise.all([pem('c2pa-trust-list.pem'), pem('utopia-cawg-identity-root-g1.pem')])
-  return { trustPem, cawgTrustPem, trustedCawgIssuers: AGGREGATORS }
+/** A list that can't be had or believed vouches for nobody. The page still works, and says so. */
+const utopiaList = (id: ListId) =>
+  fetchTrustList(id).then(
+    ({ pem }) => pem,
+    (error) => {
+      console.error(`Utopia’s trust list (${id}) can’t be used`, error)
+      return undefined
+    },
+  )
+
+async function readTrust(): Promise<Trust> {
+  const [c2pa, utopia, cawgTrustPem] = await Promise.all([pem('c2pa-trust-list.pem'), utopiaList('c2pa'), utopiaList('cawg')])
+  return { signers: { c2pa, utopia }, cawgTrustPem }
 }
 
-async function run<T>(request: Omit<EngineRequest, 'options'>): Promise<T> {
+function currentTrust(): Promise<Trust> {
+  if (trust && Date.now() < trust.until) return trust.found
+  const mine = { until: Date.now() + KEEP, found: readTrust() }
+  trust = mine
   // Not kept if any of it failed, so that the next file tries again.
-  trust ??= readTrust().catch((error) => {
-    trust = undefined
-    throw error
-  })
-  const options = await trust
+  const forget = () => {
+    if (trust === mine) trust = undefined
+  }
+  mine.found.then(({ signers, cawgTrustPem }) => (signers.utopia === undefined || cawgTrustPem === undefined) && forget(), forget)
+  return mine.found
+}
+
+async function run<T>(request: Omit<EngineRequest, 'options'>, trustPem?: string): Promise<T> {
+  const { signers, cawgTrustPem } = await currentTrust()
+  const options = { trustPem: trustPem ?? signers.c2pa, cawgTrustPem, trustedCawgIssuers: AGGREGATORS }
   const { worker, waiting } = start()
   const id = nextId++
   return new Promise<T>((resolve, reject) => {
@@ -70,7 +96,11 @@ async function run<T>(request: Omit<EngineRequest, 'options'>): Promise<T> {
   })
 }
 
-export const runEngine: Engine = (request) => run<Report>(request)
+export const runEngine: Engine = async (request) => {
+  const { signers, cawgTrustPem } = await currentTrust()
+  const report = await verifyWithLists((trustPem) => run<Report>(request, trustPem), signers)
+  return { ...report, identityListMissing: cawgTrustPem === undefined }
+}
 
 export const runConsentEngine: ConsentEngine = (file, consents) => run({ ...file, consents })
 

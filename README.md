@@ -40,9 +40,23 @@ same rules (see `vite.config.ts`).
 
 ## Trust
 
-`public/trust` has the C2PA trust list (for signers) and the Utopia CAWG identity root (for X.509 identities).
-Utopia's own signed list of authorities is planned at `trust.utopia-world.dev` (see `utopia-world/PLAN.md`) but isn't
-published yet. `src/trustlist.ts` can read a list like it; the page doesn't use it until then.
+Three lists say whose certificates count:
+
+| List | Where from | A signer on it shows as |
+|---|---|---|
+| C2PA's trust list, for signers | `public/trust`, in the page | **Verified** |
+| Utopia's C2PA trust list, for signers | `trust.utopia-world.dev`, signed | **Verified in Utopia** |
+| Utopia's CAWG identity trust list, for people's X.509 certificates | `trust.utopia-world.dev`, signed | a trusted identity |
+
+`src/trustlist.ts` checks Utopia's two as `trust-list/README.md` in `utopia-world` asks: their signature against the
+certificate pinned in `src/list-signer.pem`, which list it is, whether it ran out, and that it isn't older than one this
+browser has seen. The page asks for them again after 10 minutes.
+
+- If one can't be had or believed, nobody is trusted through it, and the result says that it couldn't be checked.
+- An authority taken off a list stops counting for files signed before, too: the page doesn't look at a list's history.
+- c2pa-rs doesn't say which list a signer was on, so a signer who isn't on C2PA's own is checked a second time with
+  Utopia's added.
+
 Nothing else is trusted, so test certificates show as untrusted or invalid.
 
 ## Agents that sign for a person
