@@ -17,10 +17,10 @@ LC_CTYPE=UTF-8 pbcopy < examples/text/embedded-valid.txt
 | `text/embedded-valid-2664.md` | Markdown again, in the layout proposed in specs-core#2664 | Unchanged, but the signer isn’t trusted |
 | `text/embedded-changed-2664.md` | That layout, edited after signing | Changed or tampered with |
 | `text/embedded-changed.txt` | Edited after signing | Changed or tampered with |
-| `text/article-watermarked.txt` | A watermark points to the manifest of a Utopia Newspaper article | Invalid signing certificate |
-| `text/article-excerpt.txt` | Only part of that article; the watermark still works | Invalid signing certificate |
+| `text/article-watermarked.txt` | A watermark points to the manifest of a Utopia Newspaper article | Unchanged, but the signer isn’t trusted |
+| `text/article-excerpt.txt` | Only part of that article; the watermark still works | Unchanged, but the signer isn’t trusted |
 | `text/article-edited.txt` | That article with one word changed, watermark kept | Your text differs from the signed original |
-| `text/article-no-watermark.txt` | That article with no watermark; found by its wording | Invalid signing certificate |
+| `text/article-no-watermark.txt` | That article with no watermark; found by its wording | Unchanged, but the signer isn’t trusted |
 | `text/unsigned.txt` | Never signed | No Content Credentials found |
 
 ## Media
@@ -70,9 +70,9 @@ Choose these in the **Media** option too. The details are under **More Info** in
 
 ## Reading the results
 
-- None of these shows "Verified". The test files are signed with test certificates that are not on the C2PA trust list.
-- The article's text is intact, but C2PA doesn't accept the Newspaper's test certificate. The four `article-` files need
-  the Utopia lookup service.
+- None of these shows "Verified" or "Verified in Utopia". The files are signed with test certificates that are on neither
+  C2PA's trust list nor Utopia's. The article is from before the Newspaper had its certificate from Utopia.
+- The four `article-` files need the Utopia lookup service.
 - Markdown can be signed two ways: the published C2PA 2.4 layout, and the one proposed in c2pa-org/specs-core#2664
   (the `-2664` files), which also protects the comment around the manifest. The verifier accepts both.
 

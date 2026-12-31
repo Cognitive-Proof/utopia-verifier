@@ -1,21 +1,25 @@
-// Reads a signed CAWG identity trust list. NOT USED by the page yet: it waits for Utopia's own list, planned at
-// trust.utopia-world.dev (utopia-world/PLAN.md, phase 1, step 5), which will come from the same pipeline as Cognitive
-// Proof's test list. Until then the name, signer and version here, and the tests, are those of Cognitive Proof's.
-// The checks are those in docs/CONSUMERS.md of c2pa-trust-list-dev. Trust comes from the signer pinned here, never from
-// what the list says about itself.
+// Reads Utopia's two signed trust lists (utopia-world, trust-list/README.md, whose checks these are). Trust comes from the
+// signer pinned here, never from what a list or its server says about itself.
+import type { Report } from './report'
 import signerPem from './list-signer.pem?raw'
 
-const NAME = 'CAWG Identity Trust List (DEV / TEST)'
-/** The version published when this was written. An older one is a replay. */
-const MIN_SEQUENCE = 10
+const BASE = 'https://trust.utopia-world.dev/v1/latest'
+/** One key signs them all, so each must also say which list it is. */
+export const LISTS = {
+  c2pa: { file: 'UTOPIA-C2PA-TRUST-LIST.jws', name: 'Utopia C2PA Trust List' },
+  cawg: { file: 'UTOPIA-CAWG-IDENTITY-TRUST-LIST.jws', name: 'Utopia CAWG Identity Trust List' },
+}
+export type ListId = keyof typeof LISTS
+/** The server sleeps when unused, and takes a while to wake up. */
+const TIMEOUT = 25_000
 const TRUSTED = 'http://c2pa.org/conformance/trust-list/trusted'
 
 /** The public key and dates in `list-signer.pem`, which a browser has no parser for. */
 export const SIGNER = {
-  key: 'MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEy/Y/eidltF9BJADSWefyyOBRH4fuCkpPFNdLYXHeWgIP9Tzr5twVIsRKUWlUf4/tcLON/iheli+bmuIClQYJi59RbYa5K/lrY8DYnWkgsxe2e3SsY6m2k64SPbI2Lnsh',
+  key: 'MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE/mmWWLnw+KIg4gWRl3HzsaL4ZKGlwdWRZi+Zce176oydvlDXeGkCyOf7yCbLMc8GFzwYzafQBVClXr/VSH+fTxuWK+qeoJDvwQaKzsRGTKRSH5Up1rg3brkaoUJrBWZO',
   certificate: signerPem.replace(/-----[^-]+-----|\s/g, ''),
-  from: Date.parse('2026-10-20T15:48:55Z'),
-  until: Date.parse('2027-10-20T15:48:55Z'),
+  from: Date.parse('2026-12-24T22:29:36Z'),
+  until: Date.parse('2029-12-23T22:29:36Z'),
 }
 
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
@@ -34,8 +38,14 @@ interface List {
   }
 }
 
-/** The authorities the list trusts now, as PEM. Throws if any part of it isn't as it should be. */
-export async function readTrustList(jws: string, now = Date.now(), signer = SIGNER, minSequence = MIN_SEQUENCE): Promise<string> {
+export interface TrustList {
+  sequence: number
+  /** The authorities it trusts now. Empty if there are none. */
+  pem: string
+}
+
+/** Checks a list. Throws if any part of it isn't as it should be. */
+export async function readTrustList(jws: string, id: ListId, now = Date.now(), minSequence = 1, signer = SIGNER): Promise<TrustList> {
   const parts = jws.trim().split('.')
   if (parts.length !== 3) throw new Error('The trust list is not a signed list.')
   const [header, payload, signature] = parts
@@ -53,13 +63,63 @@ export async function readTrustList(jws: string, now = Date.now(), signer = SIGN
 
   const { ListAndSchemeInformation: info, TrustedEntitiesList: entities = [] } = (json(payload) as List).LoTE
   const names = info.SchemeName.filter(({ lang }) => lang === 'en').map(({ value }) => value)
-  if (names.length !== 1 || names[0] !== NAME) throw new Error('That is another trust list.')
+  if (names.length !== 1 || names[0] !== LISTS[id].name) throw new Error('That is another trust list.')
   if (!(Date.parse(info.NextUpdate) >= now)) throw new Error('The trust list is out of date.')
-  if (!(info.LoTESequenceNumber >= minSequence)) throw new Error('The trust list is an old one.')
-  return entities
+  if (!Number.isSafeInteger(info.LoTESequenceNumber) || info.LoTESequenceNumber < minSequence) throw new Error('The trust list is an old one.')
+  const pem = entities
     .flatMap((entity) => entity.TrustedEntityServices)
     .filter(({ ServiceInformation }) => ServiceInformation.ServiceStatus === TRUSTED)
     .flatMap(({ ServiceInformation }) => ServiceInformation.ServiceDigitalIdentity.X509Certificates)
     .map(({ val }) => `-----BEGIN CERTIFICATE-----\n${val.match(/.{1,64}/g)!.join('\n')}\n-----END CERTIFICATE-----\n`)
     .join('')
+  return { sequence: info.LoTESequenceNumber, pem }
+}
+
+/** The highest version seen of each list, so that an older one can't be passed off as the latest. */
+const seen = {
+  get(id: ListId): number {
+    try {
+      return Number(localStorage.getItem(`trust-list-${id}`)) || 1
+    } catch {
+      return 1 // No storage in this browser: the other checks still hold
+    }
+  },
+  set(id: ListId, sequence: number) {
+    try {
+      localStorage.setItem(`trust-list-${id}`, String(sequence))
+    } catch {
+      // As above
+    }
+  },
+}
+
+export async function fetchTrustList(id: ListId, memory = seen): Promise<TrustList> {
+  const response = await fetch(`${BASE}/${LISTS[id].file}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(TIMEOUT) })
+  if (!response.ok) throw new Error(`The trust list’s server answered ${response.status}.`)
+  const list = await readTrustList(await response.text(), id, Date.now(), memory.get(id))
+  memory.set(id, list.sequence)
+  return list
+}
+
+/** Who a file's signer may be certified by. `utopia` is missing when Utopia's list couldn't be had or believed. */
+export interface SignerTrust {
+  c2pa: string
+  utopia?: string
+}
+
+const signerTrusted = ({ store }: Report) => (store.validation_results?.activeManifest?.success ?? []).some(({ code }) => code === 'signingCredential.trusted')
+
+/**
+ * Checks a file against C2PA's own list, then, if that isn't enough, with Utopia's added. c2pa-rs doesn't say which list a
+ * signer was on, and a signer trusted only in Utopia must not look like one on C2PA's.
+ */
+export async function verifyWithLists(verify: (trustPem: string) => Promise<Report>, { c2pa, utopia }: SignerTrust): Promise<Report> {
+  const report = await verify(c2pa)
+  const { validation_state: state } = report.store
+  if (state === 'None' || state === 'Trusted') return report
+  const known = signerTrusted(report)
+  if (utopia === undefined) return { ...report, utopiaListMissing: !known }
+  if (!utopia) return report
+  const both = await verify(`${c2pa}\n${utopia}`)
+  return { ...both, trustedInUtopia: !known && signerTrusted(both) }
 }
