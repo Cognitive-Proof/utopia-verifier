@@ -70,17 +70,17 @@ pub fn signed_by_did_key(list: &Value) -> Result<(), String> {
     }
 }
 
-/// What the fields of revocation dates mean. It is part of this program, so nobody can give them another meaning.
-const DATES: (&str, &str) = ("https://cawg.io/delegation/revocation-dates/v3", include_str!("revocation-dates-v3.jsonld"));
+/// What the fields of a revocation date mean. It is part of this program, so nobody can give them another meaning.
+const DATE: (&str, &str) = ("https://cawg.io/delegation/revocation-date/v3", include_str!("revocation-date-v3.jsonld"));
 
 /// Signed by a key in the DID document of `issuer` (`ecdsa-rdfc-2019`, as Utopia's offices sign theirs).
 pub fn signed_by_document(list: &Value, issuer: &str, document: &Value) -> Result<(), String> {
     signed_in_context(list, issuer, document, &[])
 }
 
-/// The same for a card issuer's revocation dates.
-pub fn dates_signed_by_document(dates: &Value, issuer: &str, document: &Value) -> Result<(), String> {
-    signed_in_context(dates, issuer, document, &[DATES])
+/// The same for the date on which a card's issuer revoked it.
+pub fn date_signed_by_document(date: &Value, issuer: &str, document: &Value) -> Result<(), String> {
+    signed_in_context(date, issuer, document, &[DATE])
 }
 
 fn signed_in_context(list: &Value, issuer: &str, document: &Value, contexts: &[(&str, &str)]) -> Result<(), String> {

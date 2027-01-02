@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use x509_parser::prelude::*;
 
-use crate::status::{dates_signed_by_document, signed_by_document};
+use crate::status::{date_signed_by_document, signed_by_document};
 
 #[derive(Deserialize)]
 #[serde(tag = "about", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -21,7 +21,7 @@ pub enum Question {
     Card { card: Value, did_document: Value, contexts: HashMap<String, Value> },
     /// Is the status list signed by that issuer?
     StatusList { document: Value, did_document: Value },
-    RevocationDates { document: Value, did_document: Value },
+    RevocationDate { document: Value, did_document: Value },
     StatusBit { encoded_list: String, index: usize },
     /// `chain` and `crls` are DER in base64, the leaf first. The answer is null if the chain can't be read.
     Certificates { chain: Vec<String>, roots: String, crls: Vec<String> },
@@ -38,8 +38,8 @@ pub fn answer(question: Question) -> Result<Value, String> {
             json!(check_signer(&identity, holder, from, "", &[CardIssuer { did_document, contexts }]).is_ok())
         }
         Question::StatusList { document, did_document } => json!(signed_by_document(&document, &id(&did_document), &did_document).is_ok()),
-        Question::RevocationDates { document, did_document } => {
-            json!(dates_signed_by_document(&document, &id(&did_document), &did_document).is_ok())
+        Question::RevocationDate { document, did_document } => {
+            json!(date_signed_by_document(&document, &id(&did_document), &did_document).is_ok())
         }
         Question::StatusBit { encoded_list, index } => json!(status_bit(&encoded_list, index).map_err(|e| e.to_string())?),
         Question::Certificates { chain, roots, crls } => json!(certificates(&chain, &roots, &crls).ok()),

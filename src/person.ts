@@ -23,7 +23,7 @@ export type PersonResult = {
 /** What only the engine can tell. See wasm/src/evidence.rs. */
 export type EvidenceQuestion =
   | { about: 'card'; card: unknown; didDocument: unknown; contexts: Record<string, unknown> }
-  | { about: 'statusList' | 'revocationDates'; document: unknown; didDocument: unknown }
+  | { about: 'statusList' | 'revocationDate'; document: unknown; didDocument: unknown }
   | { about: 'statusBit'; encodedList: unknown; index: number }
   | { about: 'certificates'; chain: unknown; crls: string[] }
 export type EvidenceEngine = (question: EvidenceQuestion) => Promise<unknown>
@@ -57,7 +57,7 @@ export type Sources = {
   /** By the card's second type. */
   cards: Record<string, CardType>
   didDocument(did: string): Promise<Obj | undefined>
-  /** A card issuer's latest list. `null` if there is no such document, `undefined` if it couldn't be had. */
+  /** A card issuer's latest list, or its date for one card. `null` if there is no such document, `undefined` if it couldn't be had. */
   list(url: string): Promise<Obj | null | undefined>
   /** The latest revocation lists of the certificate authorities, in base64. */
   crls(): Promise<string[]>
@@ -109,10 +109,10 @@ function judge(what: string, signedAt: number, listedAt: number, revoked: Revoca
   return { passed: true, text: `The ${what} was good when the file was signed. It was revoked later, on ${when(at)}` }
 }
 
-/** Whether a card issuer's document is its own, in time, and about what it was asked for. */
-async function authentic(document: Obj, url: string, issuer: string, didDocument: Obj | undefined, about: 'statusList' | 'revocationDates', now: number, engine: EvidenceEngine) {
+/** Whether a card issuer's document is its own, in time, and at its own address. A date of revocation has no end. */
+async function authentic(document: Obj, url: string, issuer: string, didDocument: Obj | undefined, about: 'statusList' | 'revocationDate', now: number, engine: EvidenceEngine) {
   const [from, until] = [time(document.validFrom), time(document.validUntil)]
-  if (document.id !== url || document.issuer !== issuer || !(from <= now + 5 * MINUTES) || !(now < until)) return false
+  if (document.id !== url || document.issuer !== issuer || !(from <= now + 5 * MINUTES) || !(about === 'revocationDate' || now < until)) return false
   return isDidKey(issuer) ? signedByKey(document, issuer) : didDocument !== undefined && (await engine({ about, document, didDocument })) === true
 }
 
@@ -129,35 +129,28 @@ async function cardStatus(card: Obj, signedAt: number, didDocument: Obj | undefi
   const issuer = card.issuer as string
   const index = Number(entry.statusListIndex)
 
-  const look = async (): Promise<Result | 'disagree'> => {
-    const [list, dates] = await Promise.all([sources.list(url), sources.list(`${url}/dates`)])
-    const now = sources.now()
-    if (!list) return open('its issuer’s list couldn’t be read')
-    const subject = isObj(list.credentialSubject) ? list.credentialSubject : {}
-    const isList = [list.type].flat().includes('BitstringStatusListCredential') && subject.type === 'BitstringStatusList' && subject.statusPurpose === 'revocation'
-    if (!isList || !(await authentic(list, url, issuer, didDocument, 'statusList', now, engine))) return open('its issuer’s list isn’t signed by it, or is out of date')
-    const bit = await engine({ about: 'statusBit', encodedList: subject.encodedList, index }).catch(() => undefined)
-    if (typeof bit !== 'boolean') return open('its issuer’s list can’t be read')
-    const listedAt = time(list.validFrom)
-    if (dates === null) return bit ? open('it is revoked, and its issuer doesn’t publish since when') : judge('card', signedAt, listedAt, undefined)
-    if (!dates) return open('its issuer’s dates of revocation couldn’t be read')
-    if (!fits(cardSchemas, 'revocationDates', dates) || (dates.credentialSubject as Obj).id !== url || !(await authentic(dates, `${url}/dates`, issuer, didDocument, 'revocationDates', now, engine))) {
-      return open('its issuer’s dates of revocation aren’t signed by it, or are out of date')
-    }
-    const found = ((dates.credentialSubject as Obj).revocations as Obj[]).filter((r) => r.statusListIndex === entry.statusListIndex)
-    if (found.length !== (bit ? 1 : 0)) return 'disagree'
-    const [revoked] = found
-    return judge(
-      'card',
-      signedAt,
-      Math.min(listedAt, time(dates.validFrom)),
-      revoked && { at: time(revoked.revokedAt), compromised: revoked.keyCompromised === true, since: revoked.compromisedSince === undefined ? undefined : time(revoked.compromisedSince) },
-    )
-  }
-  const first = await look()
-  // One of the two may have changed in between
-  const second = first === 'disagree' ? await look() : first
-  return second === 'disagree' ? open('its issuer’s two lists contradict each other') : second
+  const list = await sources.list(url)
+  if (!list) return open('its issuer’s list couldn’t be read')
+  const subject = isObj(list.credentialSubject) ? list.credentialSubject : {}
+  const isList = [list.type].flat().includes('BitstringStatusListCredential') && subject.type === 'BitstringStatusList' && subject.statusPurpose === 'revocation'
+  if (!isList || !(await authentic(list, url, issuer, didDocument, 'statusList', sources.now(), engine))) return open('its issuer’s list isn’t signed by it, or is out of date')
+  const bit = await engine({ about: 'statusBit', encodedList: subject.encodedList, index }).catch(() => undefined)
+  if (typeof bit !== 'boolean') return open('its issuer’s list can’t be read')
+  if (!bit) return judge('card', signedAt, time(list.validFrom), undefined)
+
+  // Only now: asking tells the issuer which card this is about
+  const address = `${url}/dates/${entry.statusListIndex}`
+  const date = await sources.list(address)
+  if (date === null) return open('it is revoked, and its issuer doesn’t publish since when')
+  if (!date) return open('it is revoked, and the date couldn’t be read')
+  const about = isObj(date.credentialSubject) ? date.credentialSubject : {}
+  const isDate = fits(cardSchemas, 'revocationDate', date) && about.id === url && about.statusListIndex === entry.statusListIndex
+  if (!isDate || !(await authentic(date, address, issuer, didDocument, 'revocationDate', sources.now(), engine))) return open('it is revoked, and the date isn’t signed by its issuer for this card')
+  return judge('card', signedAt, time(list.validFrom), {
+    at: time(about.revokedAt),
+    compromised: about.keyCompromised === true,
+    since: about.compromisedSince === undefined ? undefined : time(about.compromisedSince),
+  })
 }
 
 function certificateStatus({ certificates }: Chain, signedAt: number, now: number): Result {

@@ -97,14 +97,14 @@ self-declared.
 
 `src/sources.ts` has everything the page trusts and asks for this:
 
-- the Citizenship Office: its keys, its status list, and its dates of revocation beside it, at `/status/1/dates`. **It doesn't publish
-  those dates yet, so until it does every name by a card is "not confirmed".** They need the CORS header that the list has, also
-  when the answer is 404.
+- the Citizenship Office: its keys, its status list and, only for a card that the list says is revoked, the date, at
+  `/status/1/dates/<index>`. **It doesn't publish those dates yet: until it does, every name by a revoked card is "not
+  confirmed".** They need the CORS header that the list has, also when the answer is 404.
 - the Utopia CA's revocation lists. They have no CORS header, so the page asks `/crls/utopia/*` on its own origin. A list from before a
   certificate ended, or one with `expiredCertsOnCRL`, is needed for a certificate that has ended.
 
-The tests run the profile's own 63 examples. `src/schemas` and `src/fixtures/card-evidence.json` are copies from `did-com-o-tron`:
-take both again when the profile changes. `scripts/revocation-dates.mjs` makes `src/fixtures/revocation-dates.json`.
+The tests run the profile's own 61 examples. `src/schemas` and `src/fixtures/card-evidence.json` are copies from `did-com-o-tron`:
+take both again when the profile changes. `scripts/revocation-date.mjs` makes `src/fixtures/revocation-date.json`.
 
 What it doesn't do:
 

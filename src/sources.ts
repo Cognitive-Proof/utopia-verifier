@@ -3,8 +3,8 @@ import { CARD_ISSUERS } from './consents'
 import type { Obj, Sources } from './person'
 
 const CITIZENS = 'did:web:citizens.utopia-world.dev'
-/** Where the Citizenship Office publishes its status lists, and its dates of revocation beside them. */
-const LISTS = /^https:\/\/citizens\.utopia-world\.dev\/status\/[\w-]+(\/dates)?$/
+/** Where the Citizenship Office publishes its status lists, and beside them the date of each revocation. */
+const LISTS = /^https:\/\/citizens\.utopia-world\.dev\/status\/[\w-]+(\/dates\/\d+)?$/
 /** The Utopia CA's revocation lists, of people's certificates and of its own. It doesn't allow browser requests, so they are forwarded. */
 const CRLS = ['/crls/utopia/crl', '/crls/utopia/root.crl']
 /** These services sleep when unused, and take a while to wake up. */

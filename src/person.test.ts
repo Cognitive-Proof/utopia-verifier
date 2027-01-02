@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { checkEvidence, DelegationError } from '../../utopia-delegate/src/zcap/profile'
 import vectors from './fixtures/card-evidence.json'
-import dates from './fixtures/revocation-dates.json'
+import date from './fixtures/revocation-date.json'
 import { certifiedName, checkPerson, type EvidenceEngine, type Obj, type Sources } from './person'
 import init, { check_evidence } from './wasm/verifier.js'
 
@@ -24,7 +24,7 @@ const engine =
     return JSON.parse(check_evidence(JSON.stringify(question.about === 'certificates' ? { ...question, roots } : question)))
   }
 
-type Later = { checked_at: string; status_list: unknown; revocation_dates: unknown; crl: string }
+type Later = { checked_at: string; status_list: unknown; revocation_date: unknown; crl: string }
 type Case = { case: string; outcome: string; later?: Partial<Later>; credential: any }
 const cases = vectors.cases as unknown as Case[]
 const named = (title: string) => structuredClone(cases.find((c) => c.case === title)!)
@@ -52,7 +52,7 @@ function sourcesFor(later: Partial<Later> = {}): Sources {
         return { ...CITIZEN_LIST, type: ['VerifiableCredential', 'BitstringStatusListCredential'], issuer: CITIZENS, validFrom: from, validUntil: until, credentialSubject }
       }
       if (url.startsWith(CITIZEN_LIST.id)) return null
-      return had(url.endsWith('/dates') ? now.revocation_dates : now.status_list)
+      return had(url.includes('/dates/') ? now.revocation_date : now.status_list)
     },
     crls: async () => [now.crl],
     now: () => Date.parse(now.checked_at),
@@ -76,7 +76,7 @@ beforeAll(() => init({ module_or_path: new Uint8Array(read('./wasm/verifier_bg.w
 
 describe('the examples of the profile', () => {
   // The examples are for one service, which stands in here for Utopia's
-  it('are all here', () => expect(cases).toHaveLength(63))
+  it('are all here', () => expect(cases).toHaveLength(61))
   const names: Record<string, string> = { provisionally_confirmed: 'provisional' }
   it.each(cases.map((c) => [c.case, names[c.outcome] ?? c.outcome, c] as const))('%s: %s', async (_, expected, example) => {
     const result = await outcome(example)
@@ -95,7 +95,10 @@ describe('the examples of the profile', () => {
     ['issued by another service on the same host', 'for another service'],
     ['only a delta CRL', 'only a part'],
     ['the latest CRL is not current any more', 'out of date'],
-    ['only the status list says that the card was revoked', 'contradict each other'],
+    ['the card is revoked, without a date', 'doesn’t publish since when'],
+    ['the card is revoked, and its date can\'t be fetched', 'the date couldn’t be read'],
+    ['the card is revoked, and the date is another card\'s', 'isn’t signed by its issuer for this card'],
+    ['the revocation date is by somebody else', 'isn’t signed by its issuer'],
     ['the certificate of a service, not a person', 'for a service, not a person'],
     ['another provider than the card\'s', 'somebody else than the card’s issuer'],
   ])('%s: for that reason alone', async (title, reason) => {
@@ -137,22 +140,22 @@ describe('a real Citizen Card', () => {
   })
 })
 
-// Signed as Utopia's offices sign, with a key made for it (scripts/revocation-dates.mjs)
-describe('dates of revocation signed with ecdsa-rdfc-2019', () => {
-  const ask = (document: unknown, didDocument: unknown = dates.didDocument) => engine()({ about: 'revocationDates', document, didDocument })
-  it('hold', async () => expect(await ask(dates.document)).toBe(true))
+// Signed as Utopia's offices sign, with a key made for it (scripts/revocation-date.mjs)
+describe('a date of revocation signed with ecdsa-rdfc-2019', () => {
+  const ask = (document: unknown, didDocument: unknown = date.didDocument) => engine()({ about: 'revocationDate', document, didDocument })
+  it('holds', async () => expect(await ask(date.document)).toBe(true))
   it.each<[string, (d: any) => void]>([
-    ['another date', (d) => (d.credentialSubject.revocations[0].revokedAt = '2026-01-01T00:00:00Z')],
-    ['another card', (d) => (d.credentialSubject.revocations[0].statusListIndex = '6')],
-    ['one left out', (d) => d.credentialSubject.revocations.pop()],
-    ['another time of the theft', (d) => (d.credentialSubject.revocations[1].compromisedSince = '2026-01-01T00:00:00Z')],
+    ['another date', (d) => (d.credentialSubject.revokedAt = '2026-01-01T00:00:00Z')],
+    ['another card', (d) => (d.credentialSubject.statusListIndex = '6')],
+    ['another time of the theft', (d) => (d.credentialSubject.compromisedSince = '2026-01-01T00:00:00Z')],
+    ['nothing about the theft', (d) => delete d.credentialSubject.keyCompromised],
     ['a context that gives the fields another meaning', (d) => d['@context'].push({ revokedAt: 'https://example.com/other' })],
-  ])('don’t with %s', async (_, change) => {
-    const changed = structuredClone(dates.document)
+  ])('doesn’t with %s', async (_, change) => {
+    const changed = structuredClone(date.document)
     change(changed)
     expect(await ask(changed)).toBe(false)
   })
-  it('don’t for a key the issuer doesn’t list', async () => expect(await ask(dates.document, { ...dates.didDocument, assertionMethod: [] })).toBe(false))
+  it('doesn’t for a key the issuer doesn’t list', async () => expect(await ask(date.document, { ...date.didDocument, assertionMethod: [] })).toBe(false))
 })
 
 describe('a certificate', () => {
@@ -173,11 +176,14 @@ describe('a certificate', () => {
   })
 })
 
-it('asks for both lists again when one of them changed in between', async () => {
-  const { later } = named('the card was revoked after signing')
-  const [before, after] = [sourcesFor(), sourcesFor(later)]
-  let asked = 0
-  const list = (url: string) => (asked++ === 0 ? before : after).list(url)
-  expect((await outcome(named('a name card'), { ...after, list })).outcome).toBe('confirmed')
-  expect(asked).toBe(4)
+it('asks for the date of a revoked card, and only then', async () => {
+  const asked = async (title: string) => {
+    const made = named(title)
+    const sources = sourcesFor(made.later)
+    const urls: string[] = []
+    expect((await outcome(made, { ...sources, list: (url) => (urls.push(url), sources.list(url)) })).outcome).toBe('confirmed')
+    return urls
+  }
+  expect(await asked('a name card')).toEqual(['https://cards.example/status/1'])
+  expect(await asked('the card was revoked after signing')).toEqual(['https://cards.example/status/1', 'https://cards.example/status/1/dates/5'])
 })

@@ -11,7 +11,7 @@
         "id": "did:web:citizens.example#key-1",
         "type": "Multikey",
         "controller": "did:web:citizens.example",
-        "publicKeyMultibase": "zDnaehiUTWZZ9YbNqAXswC1YwMY8xujr7axBKXgeJ9RBdZBXT"
+        "publicKeyMultibase": "zDnaefZM2zcuEWQys24kMaYosZhZcqhXDZKUEETEkbAyMUWAJ"
       },
       {
         "id": "did:web:citizens.example#key-1-x509",
@@ -20,8 +20,8 @@
         "publicKeyJwk": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "ANE6At0IUg2J4NEVQN3ra-iS_G41i-nP2q0g41GJxs4",
-          "y": "ERjEZHD_kVG2EptUlIwt3g-l1v0R5kLUc1aNYsvvphs"
+          "x": "4MM7jAE7BM8NSU_ckgfaeWW1nPNPcDswBLzOJ-agO-c",
+          "y": "FjX--6MTbQyfW0x7_ZoRvwAyUoLoxm9oZn-LNrJBcaQ"
         }
       }
     ],
@@ -33,39 +33,30 @@
   "document": {
     "@context": [
       "https://www.w3.org/ns/credentials/v2",
-      "https://cawg.io/delegation/revocation-dates/v3"
+      "https://cawg.io/delegation/revocation-date/v3"
     ],
-    "id": "https://citizens.example/status/1/dates",
+    "id": "https://citizens.example/status/1/dates/9",
     "type": [
       "VerifiableCredential",
-      "RevocationDatesCredential"
+      "RevocationDateCredential"
     ],
     "issuer": "did:web:citizens.example",
-    "validFrom": "2027-01-15T08:00:00Z",
-    "validUntil": "2027-01-16T08:00:00Z",
+    "validFrom": "2027-01-14T11:00:00Z",
     "credentialSubject": {
       "id": "https://citizens.example/status/1",
-      "type": "RevocationDates",
-      "revocations": [
-        {
-          "statusListIndex": "5",
-          "revokedAt": "2027-01-14T10:00:00Z"
-        },
-        {
-          "statusListIndex": "9",
-          "revokedAt": "2027-01-14T11:00:00Z",
-          "keyCompromised": true,
-          "compromisedSince": "2027-01-12T00:00:00Z"
-        }
-      ]
+      "type": "RevocationDate",
+      "statusListIndex": "9",
+      "revokedAt": "2027-01-14T11:00:00Z",
+      "keyCompromised": true,
+      "compromisedSince": "2027-01-12T00:00:00Z"
     },
     "proof": {
       "type": "DataIntegrityProof",
-      "created": "2027-01-02T03:26:43Z",
+      "created": "2027-01-02T03:54:01Z",
       "verificationMethod": "did:web:citizens.example#key-1",
       "cryptosuite": "ecdsa-rdfc-2019",
       "proofPurpose": "assertionMethod",
-      "proofValue": "z41K3wyAdUh1skcLb1HrTL4nwrGrF6m6z6kEYVXUPPnpffEr5Z2vh5vrNBYEc6XNQ6goZzeZuyoRSLEmwrMehqavY"
+      "proofValue": "z2wLp2ZZAhExrdyBvBUp6G1AhUDUCQakTJjJsjbBE9pxH6DuyTN5epaJWQr2B9r5DNBb6NK7EFm8BM3m9SqdyKj8K"
     }
   }
 }
