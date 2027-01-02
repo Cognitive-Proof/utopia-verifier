@@ -49,7 +49,7 @@ function sourcesFor(later: Partial<Later> = {}): Sources {
         const from = new Date(Date.parse(now.checked_at) - 10_000).toISOString()
         const until = new Date(Date.parse(now.checked_at) + 3_600_000).toISOString()
         const { credentialSubject } = vectors.later.status_list
-        return { ...CITIZEN_LIST, type: ['VerifiableCredential', 'BitstringStatusListCredential'], issuer: CITIZENS, validFrom: from, validUntil: until, credentialSubject }
+        return { ...CITIZEN_LIST, type: ['VerifiableCredential', 'BitstringStatusListCredential'], issuer: CITIZENS, validFrom: from, validUntil: until, credentialSubject, proof: { created: from } }
       }
       if (url.startsWith(CITIZEN_LIST.id)) return null
       return had(url.includes('/dates/') ? now.revocation_date : now.status_list)
@@ -76,7 +76,7 @@ beforeAll(() => init({ module_or_path: new Uint8Array(read('./wasm/verifier_bg.w
 
 describe('the examples of the profile', () => {
   // The examples are for one service, which stands in here for Utopia's
-  it('are all here', () => expect(cases).toHaveLength(61))
+  it('are all here', () => expect(cases).toHaveLength(70))
   const names: Record<string, string> = { provisionally_confirmed: 'provisional' }
   it.each(cases.map((c) => [c.case, names[c.outcome] ?? c.outcome, c] as const))('%s: %s', async (_, expected, example) => {
     const result = await outcome(example)
@@ -100,12 +100,25 @@ describe('the examples of the profile', () => {
     ['the card is revoked, and the date is another card\'s', 'isn’t signed by its issuer for this card'],
     ['the revocation date is by somebody else', 'isn’t signed by its issuer'],
     ['the certificate of a service, not a person', 'for a service, not a person'],
+    ['a list dated after signing that was made before it', 'from before the file was signed'],
+    ['revoked in a list from before signing, with a date after signing', 'already has the card as revoked'],
+    ['revoked in a CRL from before signing, with a date after signing', 'already has the certificate as revoked'],
+    ['the CRL can\'t be fetched', 'couldn’t be read'],
+    ['a certificate for email only', 'for signing documents'],
     ['another provider than the card\'s', 'somebody else than the card’s issuer'],
   ])('%s: for that reason alone', async (title, reason) => {
     const result = await outcome(named(title))
     expect(result.checks.filter((c) => c.outcome !== 'ok').map((c) => c.text).join()).toContain(reason)
     expect(result.checks.filter((c) => c.outcome !== 'ok')).toHaveLength(1)
   })
+})
+
+it('confirms nothing for good by a list that doesn’t say when it was made', async () => {
+  const sources = sourcesFor()
+  const list = async (url: string) => ({ ...(await sources.list(url))!, proof: {} })
+  const result = await outcome(named('a Citizen Card'), { ...sources, list })
+  expect(result.outcome).toBe('provisional')
+  expect(text(result)).toContain('doesn’t say when it was made')
 })
 
 describe('a real Citizen Card', () => {
