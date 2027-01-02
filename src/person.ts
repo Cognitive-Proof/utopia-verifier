@@ -100,11 +100,12 @@ function judge(what: string, signedAt: number, listedAt: number, revoked: Revoca
   if (!revoked) {
     return listedAt > signedAt
       ? { passed: true, text: `The ${what} wasn’t revoked, by its issuer’s list of ${when(listedAt)}` }
-      : { passed: 'for now', text: `The ${what} wasn’t revoked, by its issuer’s list of ${when(listedAt)}. That is from before the file was signed, so a later revocation may not show yet: check again later` }
+      : { passed: 'for now', text: `The ${what} wasn’t revoked, by its issuer’s list${Number.isFinite(listedAt) ? ` of ${when(listedAt)}. That is from before the file was signed` : ', which doesn’t say when it was made'}, so a later revocation may not show yet: check again later` }
   }
   const { at, compromised, since } = revoked
   if (at <= signedAt) return { passed: false, text: `The ${what} was revoked on ${when(at)}, before the file was signed` }
   if (since !== undefined && since <= signedAt) return { passed: false, text: `The ${what}’s key was in the wrong hands since ${when(since)}, before the file was signed` }
+  if (listedAt <= signedAt) return { passed: undefined, text: `Its issuer’s list, from before the file was signed, already has the ${what} as revoked, but the date given is later: ${when(at)}. Check again later` }
   if (compromised && since === undefined) return { passed: undefined, text: `The ${what} was revoked on ${when(at)} because its key was stolen, perhaps before the file was signed` }
   return { passed: true, text: `The ${what} was good when the file was signed. It was revoked later, on ${when(at)}` }
 }
@@ -122,6 +123,13 @@ async function signedByKey(document: Obj, did: string): Promise<boolean> {
   return proof.proofPurpose === 'assertionMethod' && proof.verificationMethod === methodOf(did) && (await proofHolds(document, publicKeyOf(did)))
 }
 
+/** When the issuer last looked. A list can be signed long before it becomes valid, and then knows nothing of what happened in between. */
+function listedAt(list: Obj): number {
+  const made = [list.proof].flat().map((proof) => (isObj(proof) ? time(proof.created) : NaN))
+  const at = Math.min(time(list.validFrom), ...made)
+  return Number.isNaN(at) ? -Infinity : at
+}
+
 async function cardStatus(card: Obj, signedAt: number, didDocument: Obj | undefined, sources: Sources, engine: EvidenceEngine): Promise<Result> {
   const open = (text: string): Result => ({ passed: undefined, text: `Whether the card was revoked before the file was signed isn’t known: ${text}` })
   const entry = card.credentialStatus as Record<string, string>
@@ -136,7 +144,7 @@ async function cardStatus(card: Obj, signedAt: number, didDocument: Obj | undefi
   if (!isList || !(await authentic(list, url, issuer, didDocument, 'statusList', sources.now(), engine))) return open('its issuer’s list isn’t signed by it, or is out of date')
   const bit = await engine({ about: 'statusBit', encodedList: subject.encodedList, index }).catch(() => undefined)
   if (typeof bit !== 'boolean') return open('its issuer’s list can’t be read')
-  if (!bit) return judge('card', signedAt, time(list.validFrom), undefined)
+  if (!bit) return judge('card', signedAt, listedAt(list), undefined)
 
   // Only now: asking tells the issuer which card this is about
   const address = `${url}/dates/${entry.statusListIndex}`
@@ -146,7 +154,7 @@ async function cardStatus(card: Obj, signedAt: number, didDocument: Obj | undefi
   const about = isObj(date.credentialSubject) ? date.credentialSubject : {}
   const isDate = fits(cardSchemas, 'revocationDate', date) && about.id === url && about.statusListIndex === entry.statusListIndex
   if (!isDate || !(await authentic(date, address, issuer, didDocument, 'revocationDate', sources.now(), engine))) return open('it is revoked, and the date isn’t signed by its issuer for this card')
-  return judge('card', signedAt, time(list.validFrom), {
+  return judge('card', signedAt, listedAt(list), {
     at: time(about.revokedAt),
     compromised: about.keyCompromised === true,
     since: about.compromisedSince === undefined ? undefined : time(about.compromisedSince),
@@ -229,7 +237,7 @@ async function checkCertificate(x5c: unknown, principal: string, identity: Obj, 
       ? { passed: undefined, text: 'The certificate doesn’t say clearly who it is for' }
       : { passed: name === identity.name, text: name === false ? 'The certificate is for a service, not a person' : name === identity.name ? 'The certificate shows this name' : `The certificate shows another name: ${name}` },
     { passed: inDate, text: inDate ? 'The certificate was in date when the file was signed' : 'The certificate wasn’t in date when the file was signed' },
-    { passed: chain.holds, text: chain.holds ? 'Its authority signed it' : 'The certificate wasn’t properly issued' },
+    { passed: chain.holds, text: chain.holds ? 'Its authority signed it' : 'The certificate wasn’t properly issued for signing documents' },
   ]
   if ((identity.provider as Obj).id !== originOf(issuer)) results.push({ passed: false, text: 'The credential names somebody else than the service as its source' })
   if (!chain.trusted) results.push({ passed: undefined, text: 'The certificate is from an authority this page doesn’t trust' })

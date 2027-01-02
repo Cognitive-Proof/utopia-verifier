@@ -178,7 +178,7 @@ fn may_issue(issuer: &X509Certificate, below: usize) -> bool {
 fn signs_documents(leaf: &X509Certificate) -> bool {
     let end = leaf.basic_constraints().is_ok_and(|b| b.is_none_or(|b| !b.value.ca));
     let signs = leaf.key_usage().is_ok_and(|u| u.is_none_or(|u| u.value.digital_signature()));
-    let purpose = matches!(leaf.extended_key_usage(), Ok(Some(u)) if u.value.email_protection || u.value.other.iter().any(|o| o.to_id_string() == DOCUMENT_SIGNING));
+    let purpose = matches!(leaf.extended_key_usage(), Ok(Some(u)) if u.value.other.iter().any(|o| o.to_id_string() == DOCUMENT_SIGNING));
     end && signs && purpose
 }
 
