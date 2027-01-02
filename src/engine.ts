@@ -1,5 +1,6 @@
 import type { ConsentEngine, ConsentTrust } from './consents'
 import { AGGREGATORS, type RawEngine } from './delegations'
+import type { EvidenceEngine } from './person'
 import type { Report } from './report'
 import { fetchTrustList, verifyWithLists, type ListId, type SignerTrust } from './trustlist'
 
@@ -13,6 +14,11 @@ export interface EngineRequest {
   /** Gives c2pa-rs's own two reports, as JSON text, instead of this page's. */
   raw?: boolean
   options?: { trustPem?: string; cawgTrustPem?: string; trustedCawgIssuers?: string[] }
+}
+
+/** A question about the evidence for a person's name, as JSON text: see wasm/src/evidence.rs. */
+export interface EvidenceRequest {
+  evidence: string
 }
 
 export type Engine = (request: Omit<EngineRequest, 'options' | 'consents' | 'raw'>) => Promise<Report>
@@ -88,11 +94,15 @@ function currentTrust(): Promise<Trust> {
 async function run<T>(request: Omit<EngineRequest, 'options'>, trustPem?: string): Promise<T> {
   const { signers, cawgTrustPem } = await currentTrust()
   const options = { trustPem: trustPem ?? signers.c2pa, cawgTrustPem, trustedCawgIssuers: AGGREGATORS }
+  return send({ ...request, options })
+}
+
+function send<T>(request: EngineRequest | EvidenceRequest): Promise<T> {
   const { worker, waiting } = start()
   const id = nextId++
   return new Promise<T>((resolve, reject) => {
     waiting.set(id, { resolve, reject })
-    worker.postMessage({ ...request, options, id })
+    worker.postMessage({ ...request, id })
   })
 }
 
@@ -105,3 +115,9 @@ export const runEngine: Engine = async (request) => {
 export const runConsentEngine: ConsentEngine = (file, consents) => run({ ...file, consents })
 
 export const runRawEngine: RawEngine = (file) => run({ ...file, raw: true })
+
+export const runEvidenceEngine: EvidenceEngine = async (question) => {
+  // Without Utopia's list, no certificate of a person's is trusted
+  const roots = question.about === 'certificates' ? { roots: (await currentTrust()).cawgTrustPem ?? '' } : {}
+  return JSON.parse(await send<string>({ evidence: JSON.stringify({ ...question, ...roots }) }))
+}

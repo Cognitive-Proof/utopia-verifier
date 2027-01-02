@@ -9,11 +9,13 @@ import 'c2pa-react-cawg-component/style.css'
 import './style.css'
 import { createConsentChecker } from './consents'
 import { createDelegationChecker } from './delegations'
-import { runConsentEngine, runEngine, runRawEngine } from './engine'
+import { runConsentEngine, runEngine, runEvidenceEngine, runRawEngine } from './engine'
 import { lookup } from './lookup'
+import { checkPerson } from './person'
+import { sources } from './sources'
 import { createVerifier } from './verify'
 
-const verify = createVerifier(runEngine, lookup, createConsentChecker(runConsentEngine), createDelegationChecker(runRawEngine))
+const verify = createVerifier(runEngine, lookup, createConsentChecker(runConsentEngine), createDelegationChecker(runRawEngine, (signed) => checkPerson(signed, sources, runEvidenceEngine)))
 const plugins = [createCAWGManifest({ showCredentials: true })]
 
 /** Registries that don't allow browser requests, and where this origin forwards them (see vite.config.ts). */
@@ -77,7 +79,7 @@ createRoot(document.getElementById('root')!).render(
         renderOutcome={(outcome) => <Outcome outcome={outcome} />}
         accept="image/*,video/*,audio/*,application/pdf,.c2pa,.dng,.heic,.heif,.avif,.jxl"
         textNote="If the text carries no manifest or watermark, it is sent to the Utopia lookup service to find signed texts with the same wording."
-        mediaNote="The file is checked in your browser and is not uploaded. If it holds consents, the registry they name is asked whether they still stand."
+        mediaNote="The file is checked in your browser and is not uploaded. If it holds consents, the registry they name is asked whether they still stand. If it names a person by a card or certificate, its issuer’s revocation lists are read."
       />
     </main>
   </StrictMode>,

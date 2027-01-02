@@ -11,7 +11,7 @@ const REGISTRIES: Record<string, { did: string; document: string }> = {
 }
 
 /** Issuers whose identity cards this page takes as proof of a name. */
-const CARD_ISSUERS: Record<string, { document: string; context: string; contextFile: string }> = {
+export const CARD_ISSUERS: Record<string, { document: string; context: string; contextFile: string }> = {
   'did:web:citizens.utopia-world.dev': {
     document: 'https://citizens.utopia-world.dev/.well-known/did.json',
     context: 'https://citizens.utopia-world.dev/contexts/CitizenCard/v1.jsonld',

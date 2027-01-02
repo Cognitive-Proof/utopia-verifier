@@ -35,7 +35,7 @@ identity names.
 
 The page asks the lookup service directly (another one with `VITE_LOOKUP_URL`). The Utopia Performers Registry and the
 example guild's two services send no CORS headers, so the page calls `/trust-registry/*` and `/status-lists/*` on its own
-origin. Vite proxies those in `dev` and `preview`; a production host needs the
+origin, and `/crls/*` for the Utopia CA. Vite proxies those in `dev` and `preview`; a production host needs the
 same rules (see `vite.config.ts`).
 
 ## Trust
@@ -71,17 +71,45 @@ manifest, and always names the agent beside the person. `src/delegations.ts` che
 - the file was signed while the permission ran, by the time stamp in the identity signature
 - whoever can revoke the permission (`statusListIssuer`) is on that service's host
 
-Permissions follow draft revision 3 of the CAWG ZCAP Delegation Profile. Those of earlier drafts are not valid here.
+Permissions follow draft revision 3 of the CAWG ZCAP Delegation Profile, with or without its disclosure caveat. Those of earlier drafts are
+not valid here.
 
 A person can let an agent sign without being named. The page then says "someone who isn't named".
 
 The result is **Valid permission**, **Not confirmed** (nothing is wrong, but the service isn't trusted or can't be reached,
 or there is no time stamp) or **Not valid**.
 
+### Whether the name is proven
+
+With a valid permission, the page also looks at whether the file proves who gave it. The person can agree, in the permission
+they sign, to publish their identity card or certificate. `src/person.ts` checks it, and the outcome shows wherever the name does:
+
+| Shown | Meaning |
+|---|---|
+| **Name confirmed** | The card or certificate is the one they agreed to, belongs to the key that gave the permission, shows this name, and was good when the file was signed |
+| **Name provisionally confirmed** | The same, but the issuer's latest list is from before the file was signed |
+| **Name not confirmed** | Something couldn't be checked, and the card says what |
+| **Name stated by the service only** | The permission is of the older kind, without a proof |
+| **Not named** | The person agreed to sign without being named |
+
+If any check fails, the permission is **Not valid**. "Confirmed" means that the issuer attested the name, not that it is true: a Citizen Card is
+self-declared.
+
+`src/sources.ts` has everything the page trusts and asks for this:
+
+- the Citizenship Office: its keys, its status list, and its dates of revocation beside it, at `/status/1/dates`. **It doesn't publish
+  those dates yet, so until it does every name by a card is "not confirmed".** They need the CORS header that the list has, also
+  when the answer is 404.
+- the Utopia CA's revocation lists. They have no CORS header, so the page asks `/crls/utopia/*` on its own origin. A list from before a
+  certificate ended, or one with `expiredCertsOnCRL`, is needed for a certificate that has ended.
+
+The tests run the profile's own 63 examples. `src/schemas` and `src/fixtures/card-evidence.json` are copies from `did-com-o-tron`:
+take both again when the profile changes. `scripts/revocation-dates.mjs` makes `src/fixtures/revocation-dates.json`.
+
 What it doesn't do:
 
 - It doesn't ask whether the permission was revoked. The service stops issuing credentials then, and files signed before stay
-  valid. A status list doesn't say since when, so it couldn't tell those files apart.
+  valid. A status list doesn't say since when, so it couldn't tell those files apart. (For a card or certificate, it does look: see above.)
 - It checks that the time stamp fits the signature, but not who made it: c2pa-rs has no list of time-stamping authorities
   for identities yet.
 - The service's key is read from its DID document. Once Utopia's list of such services is published, the page must take

@@ -8,6 +8,11 @@
 export function check_consents(reports: string[], trust: any): any;
 
 /**
+ * Answers one question about the evidence for a person's name: an `evidence::Question` and its answer, as JSON text.
+ */
+export function check_evidence(question: string): string;
+
+/**
  * c2pa-rs's two reports on a file, for [`check_consents`]: `[summary, detailed]`, as JSON text.
  */
 export function read_consents(bytes: Uint8Array, format: string, opts: any): Promise<string[]>;
@@ -30,6 +35,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly ring_core_0_17_14__bn_mul_mont: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly check_consents: (a: number, b: number, c: any) => [number, number, number];
+    readonly check_evidence: (a: number, b: number) => [number, number, number, number];
     readonly read_consents: (a: number, b: number, c: number, d: number, e: any) => any;
     readonly start: () => void;
     readonly verify: (a: number, b: number, c: number, d: number, e: any) => any;

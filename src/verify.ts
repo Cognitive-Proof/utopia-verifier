@@ -35,17 +35,26 @@ function withConsents(verified: VerifierResult, consents: Awaited<ReturnType<Con
   }
 }
 
+/** How sure the name is. A name without proof must never look like one with it. */
+const ABOUT_NAME: Record<NonNullable<DelegationResult['person']>['outcome'], (by?: string) => string> = {
+  confirmed: (by) => ` ${by} confirms the name.`,
+  provisional: (by) => ` ${by} confirms the name for now. Check again later, as a recent revocation may not show yet.`,
+  asserted: () => ' Only the service that handles the permission states the name.',
+  undetermined: () => ' The file has a proof of the name, but it could not be confirmed.',
+  not_named: () => '',
+}
+
 /** Says that an agent signed for a person. A bad permission matters even when the file itself is in order. */
 function withDelegations(verified: VerifierResult, delegations: DelegationResult[]): VerifierResult {
   if (delegations.length === 0) return verified
-  const sentences = delegations.map(({ status, person, agent }) => {
-    if (status === 'valid') return `${agent}, an agent, signed for ${person}, with a valid permission.`
-    return status === 'invalid' ? `An agent signed for ${person}, but its permission is not valid.` : `An agent signed for ${person}, but its permission could not be confirmed.`
+  const sentences = delegations.map(({ status, name, agent, person }) => {
+    if (status === 'valid') return `${agent}, an agent, signed for ${name}, with a valid permission.${person ? ABOUT_NAME[person.outcome](person.by) : ''}`
+    return status === 'invalid' ? `An agent signed for ${name}, but the permission or what the file says about the person is not valid.` : `An agent signed for ${name}, but its permission could not be confirmed.`
   })
   const has = (status: string) => delegations.some((d) => d.status === status)
   return {
     ...verified,
-    tone: has('invalid') ? 'bad' : has('unconfirmed') && verified.tone === 'good' ? 'warning' : verified.tone,
+    tone: has('invalid') ? 'bad' : (has('unconfirmed') || delegations.some((d) => d.person?.outcome === 'undetermined')) && verified.tone === 'good' ? 'warning' : verified.tone,
     detail: [verified.detail, ...sentences].filter(Boolean).join(' '),
   }
 }

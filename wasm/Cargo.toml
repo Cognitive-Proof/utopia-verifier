@@ -23,6 +23,8 @@ ssi-json-ld = { git = "https://github.com/spruceid/ssi", rev = "b97f88d" }
 ssi-claims-core = { git = "https://github.com/spruceid/ssi", rev = "b97f88d" }
 json-syntax = { version = "0.12", features = ["serde"] }
 iref = "3"
+# For certificates and revocation lists: the same as consent-a-tron's.
+x509-parser = { version = "0.17", features = ["verify"] }
 futures-executor = "0.3"
 # For viewer_core.
 base64 = "0.22"

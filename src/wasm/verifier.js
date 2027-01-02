@@ -18,6 +18,32 @@ export function check_consents(reports, trust) {
 }
 
 /**
+ * Answers one question about the evidence for a person's name: an `evidence::Question` and its answer, as JSON text.
+ * @param {string} question
+ * @returns {string}
+ */
+export function check_evidence(question) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(question, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.check_evidence(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * c2pa-rs's two reports on a file, for [`check_consents`]: `[summary, detailed]`, as JSON text.
  * @param {Uint8Array} bytes
  * @param {string} format
