@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, io::Cursor};
 #[allow(dead_code)]
 mod viewer_core;
 mod consent;
+mod evidence;
 mod status;
 
 use c2pa::{Context, Reader};
@@ -97,4 +98,11 @@ pub fn check_consents(reports: Vec<String>, trust: JsValue) -> Result<JsValue, J
     }
     let checks = consent::check(&serde_json::from_str(summary).map_err(js_err)?, &serde_json::from_str(detailed).map_err(js_err)?, &trust);
     checks.serialize(&serde_wasm_bindgen::Serializer::json_compatible()).map_err(js_err)
+}
+
+/// Answers one question about the evidence for a person's name: an `evidence::Question` and its answer, as JSON text.
+#[wasm_bindgen]
+pub fn check_evidence(question: String) -> Result<String, JsError> {
+    let answer = evidence::answer(serde_json::from_str(&question).map_err(js_err)?).map_err(|e| JsError::new(&e))?;
+    Ok(answer.to_string())
 }

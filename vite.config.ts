@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 //   /trust-registry/performers/* → https://performers-registry.utopia-world.dev/*
 //   /trust-registry/guild/*      → https://registry.cognitive-proof.com/*
 //   /status-lists/guild/*        → https://consent.cognitive-proof.com/*
+//   /crls/utopia/*               → https://ca.utopia-world.dev/*
 const forward = (from: string, target: string) => ({
   [from]: { target, changeOrigin: true, rewrite: (path: string) => path.slice(from.length) },
 })
@@ -13,6 +14,7 @@ const proxy = {
   ...forward('/trust-registry/performers', 'https://performers-registry.utopia-world.dev'),
   ...forward('/trust-registry/guild', 'https://registry.cognitive-proof.com'),
   ...forward('/status-lists/guild', 'https://consent.cognitive-proof.com'),
+  ...forward('/crls/utopia', 'https://ca.utopia-world.dev'),
 }
 
 export default defineConfig({

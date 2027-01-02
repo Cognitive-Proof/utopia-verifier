@@ -5202,6 +5202,7 @@ dependencies = [
  "thiserror 2.0.21",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]

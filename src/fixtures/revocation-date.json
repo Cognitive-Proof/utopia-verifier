@@ -1,0 +1,62 @@
+{
+  "didDocument": {
+    "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/multikey/v1",
+      "https://w3id.org/security/jwk/v1"
+    ],
+    "id": "did:web:citizens.example",
+    "verificationMethod": [
+      {
+        "id": "did:web:citizens.example#key-1",
+        "type": "Multikey",
+        "controller": "did:web:citizens.example",
+        "publicKeyMultibase": "zDnaefZM2zcuEWQys24kMaYosZhZcqhXDZKUEETEkbAyMUWAJ"
+      },
+      {
+        "id": "did:web:citizens.example#key-1-x509",
+        "type": "JsonWebKey",
+        "controller": "did:web:citizens.example",
+        "publicKeyJwk": {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "4MM7jAE7BM8NSU_ckgfaeWW1nPNPcDswBLzOJ-agO-c",
+          "y": "FjX--6MTbQyfW0x7_ZoRvwAyUoLoxm9oZn-LNrJBcaQ"
+        }
+      }
+    ],
+    "assertionMethod": [
+      "did:web:citizens.example#key-1",
+      "did:web:citizens.example#key-1-x509"
+    ]
+  },
+  "document": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://cawg.io/delegation/revocation-date/v3"
+    ],
+    "id": "https://citizens.example/status/1/dates/9",
+    "type": [
+      "VerifiableCredential",
+      "RevocationDateCredential"
+    ],
+    "issuer": "did:web:citizens.example",
+    "validFrom": "2027-01-14T11:00:00Z",
+    "credentialSubject": {
+      "id": "https://citizens.example/status/1",
+      "type": "RevocationDate",
+      "statusListIndex": "9",
+      "revokedAt": "2027-01-14T11:00:00Z",
+      "keyCompromised": true,
+      "compromisedSince": "2027-01-12T00:00:00Z"
+    },
+    "proof": {
+      "type": "DataIntegrityProof",
+      "created": "2027-01-02T03:54:01Z",
+      "verificationMethod": "did:web:citizens.example#key-1",
+      "cryptosuite": "ecdsa-rdfc-2019",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z2wLp2ZZAhExrdyBvBUp6G1AhUDUCQakTJjJsjbBE9pxH6DuyTN5epaJWQr2B9r5DNBb6NK7EFm8BM3m9SqdyKj8K"
+    }
+  }
+}

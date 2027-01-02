@@ -4,6 +4,7 @@
 import { setDelegationCheck, type DelegationCheck } from 'c2pa-react-cawg-component'
 import { decode } from 'cborg'
 import { checkEvidence, DelegationError, didWebHost, type Problem, type Use } from '../../utopia-delegate/src/zcap/profile'
+import { checkPerson, type PersonResult } from './person'
 import { ALTERED_CODES, type Report } from './report'
 
 /** Services whose word this page takes on who a person is and what they allowed. Until Utopia's list of them is published. */
@@ -12,7 +13,10 @@ export const AGGREGATORS = ['did:web:delegate.utopia-world.dev']
 /** Reads a file's signed data as it is in the file: c2pa-rs's `[summary, detailed]` reports, as JSON text. */
 export type RawEngine = (file: { bytes: Uint8Array; format: string }) => Promise<string[]>
 
-export type DelegationResult = DelegationCheck & { person: string; agent?: string }
+/** Says whether the file proves the name of the person: `checkPerson` with what the page trusts. */
+export type PersonChecker = (signed: Parameters<typeof checkPerson>[0]) => Promise<PersonResult>
+
+export type DelegationResult = DelegationCheck & { name: string; agent?: string }
 export type DelegationChecker = (report: Report, file: { bytes: Uint8Array; format: string }) => Promise<DelegationResult[]>
 
 type Obj = Record<string, unknown>
@@ -93,7 +97,7 @@ function credentialProblem({ store }: Report, label: string): DelegationCheck['c
   return about(success).includes('cawg.ica.credential_valid') ? undefined : { outcome: 'warning', text: 'The identity credential could not be confirmed' }
 }
 
-async function check(report: Report, label: string, raw: () => Promise<unknown>): Promise<DelegationCheck & { use?: Use }> {
+async function check(report: Report, label: string, raw: () => Promise<unknown>, person: PersonChecker): Promise<DelegationCheck & { use?: Use }> {
   const problem = credentialProblem(report, label)
   if (problem?.outcome === 'bad') return { status: 'invalid', checks: [problem] }
   if (!(await canCheck())) return { status: 'unconfirmed', checks: [{ outcome: 'warning', text: 'This browser can’t check Ed25519 signatures' }] }
@@ -102,7 +106,7 @@ async function check(report: Report, label: string, raw: () => Promise<unknown>)
   const subject = isObj(credential.credentialSubject) ? credential.credentialSubject.id : undefined
   try {
     if (evidence.length !== 1) throw new DelegationError('malformed', 'one permission expected')
-    const use = await checkEvidence(evidence[0].invocation, { payload, subject, signedAt: token && tokenTime(token) })
+    const use = await checkEvidence(evidence[0].invocation, { payload, subject, signedAt: token && tokenTime(token) }, { disclosure: true })
     const { created, expires, status } = use.permission
     // Only the service itself may say what was revoked: `AGGREGATORS` ties the credential's issuer to its host
     const host = typeof credential.issuer === 'string' ? didWebHost(credential.issuer) : undefined
@@ -111,7 +115,11 @@ async function check(report: Report, label: string, raw: () => Promise<unknown>)
       { outcome: 'ok', text: `The agent signed this file as ${roleName(use.role)}, which the permission allows` },
       { outcome: 'ok', text: `It signed on ${when(tokenTime(token!))}. The permission ran from ${when(created)} to ${when(expires)}` },
     ]
-    return problem ? { status: 'unconfirmed', checks: [problem, ...ok], use } : { status: 'valid', checks: [{ outcome: 'ok', text: 'A service this page trusts confirms who gave the permission' }, ...ok], use }
+    // Who the person is, is only worth telling once the service and the permission are certain
+    if (problem) return { status: 'unconfirmed', checks: [problem, ...ok], use }
+    const { outcome, by, checks } = await person({ credential, use, signedAt: tokenTime(token!) })
+    if (outcome === 'invalid') return { status: 'invalid', checks: [...ok, ...checks], use }
+    return { status: 'valid', checks: [{ outcome: 'ok', text: 'The permission was used by a service this page trusts' }, ...ok], person: { outcome, by, checks }, use }
   } catch (error) {
     if (!(error instanceof DelegationError)) throw error
     const reason = error.code.slice('cawg.delegation.'.length) as Problem
@@ -122,7 +130,7 @@ async function check(report: Report, label: string, raw: () => Promise<unknown>)
 
 /** Checks the active manifest's delegations and leaves each result where the CAWG cards and text boxes look for it. */
 export const createDelegationChecker =
-  (engine: RawEngine): DelegationChecker =>
+  (engine: RawEngine, person: PersonChecker): DelegationChecker =>
   async (report, file) => {
     const { active_manifest: active = '', manifests } = report.store
     let detailed: Promise<Obj> | undefined
@@ -134,13 +142,13 @@ export const createDelegationChecker =
     for (const { label: name, instance, data } of manifests[active]?.assertions ?? []) {
       if (name !== 'cawg.identity' || !isObj(data) || !evidenceOf(data).length) continue
       const label = instance ? `${name}__${instance}` : name
-      const { use, ...result } = await check(report, label, () => raw(label)).catch((error): Awaited<ReturnType<typeof check>> => {
+      const { use, ...result } = await check(report, label, () => raw(label), person).catch((error): Awaited<ReturnType<typeof check>> => {
         console.error('Checking the delegation failed', error)
         return { status: 'unconfirmed', checks: [{ outcome: 'warning', text: 'It could not be checked' }] }
       })
       setDelegationCheck(data, result)
       const [identity] = [data.verifiedIdentities].flat()
-      results.push({ ...result, person: isObj(identity) && typeof identity.name === 'string' ? identity.name : 'someone who isn’t named', agent: use?.permission.name })
+      results.push({ ...result, name: isObj(identity) && typeof identity.name === 'string' ? identity.name : 'someone who isn’t named', agent: use?.permission.name })
     }
     return results
   }

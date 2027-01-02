@@ -3,6 +3,7 @@
 export const memory: WebAssembly.Memory;
 export const ring_core_0_17_14__bn_mul_mont: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
 export const check_consents: (a: number, b: number, c: any) => [number, number, number];
+export const check_evidence: (a: number, b: number) => [number, number, number, number];
 export const read_consents: (a: number, b: number, c: number, d: number, e: any) => any;
 export const start: () => void;
 export const verify: (a: number, b: number, c: number, d: number, e: any) => any;

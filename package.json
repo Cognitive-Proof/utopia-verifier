@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.6.1",
     "@xyflow/react": "^12.10.0",
     "c2pa-react-cawg-component": "file:../c2pa-react-cawg-component",
     "c2pa-react-component": "file:../c2pa-react-component",

@@ -70,14 +70,27 @@ pub fn signed_by_did_key(list: &Value) -> Result<(), String> {
     }
 }
 
+/// What the fields of a revocation date mean. It is part of this program, so nobody can give them another meaning.
+const DATE: (&str, &str) = ("https://cawg.io/delegation/revocation-date/v3", include_str!("revocation-date-v3.jsonld"));
+
 /// Signed by a key in the DID document of `issuer` (`ecdsa-rdfc-2019`, as Utopia's offices sign theirs).
 pub fn signed_by_document(list: &Value, issuer: &str, document: &Value) -> Result<(), String> {
+    signed_in_context(list, issuer, document, &[])
+}
+
+/// The same for the date on which a card's issuer revoked it.
+pub fn date_signed_by_document(date: &Value, issuer: &str, document: &Value) -> Result<(), String> {
+    signed_in_context(date, issuer, document, &[DATE])
+}
+
+fn signed_in_context(list: &Value, issuer: &str, document: &Value, contexts: &[(&str, &str)]) -> Result<(), String> {
     let refused = || "the status list isn't signed by the card's issuer".to_string();
     let proof = &list["proof"];
     let method = proof["verificationMethod"].as_str().unwrap_or_default();
     let listed = |relation: &str, found: &dyn Fn(&Value) -> bool| document[relation].as_array().is_some_and(|m| m.iter().any(found));
-    // Only the context that says what a status list is: another could give its fields another meaning.
-    let plain = list["@context"] == json!(["https://www.w3.org/ns/credentials/v2"]);
+    // Only the contexts that say what this document is: another could give its fields another meaning.
+    let expected: Vec<&str> = std::iter::once("https://www.w3.org/ns/credentials/v2").chain(contexts.iter().map(|(url, _)| *url)).collect();
+    let plain = list["@context"] == json!(expected);
     let right = plain
         && list["issuer"] == issuer
         && document["id"] == issuer
@@ -92,8 +105,10 @@ pub fn signed_by_document(list: &Value, issuer: &str, document: &Value) -> Resul
         let key: AnyMethod = convert(&json!({ "id": method, "type": "Multikey", "controller": issuer, "publicKeyMultibase": key }))?;
         let keys = HashMap::from([(iref::IriBuf::new(method.to_string()).ok()?, key)]);
         let credential: AnyDataIntegrity = convert(list)?;
+        let more = contexts.iter().map(|(url, context)| (url.to_string(), context.to_string())).collect();
+        let loader = ContextLoader::empty().with_static_loader().with_context_map_from(more).ok()?;
         let parameters = VerificationParameters::from_resolver(&keys)
-            .with_json_ld_loader(ContextLoader::empty().with_static_loader())
+            .with_json_ld_loader(loader)
             .with_date_time(Utc::now());
         Some(matches!(futures_executor::block_on(credential.verify(parameters)), Ok(Ok(()))))
     };
